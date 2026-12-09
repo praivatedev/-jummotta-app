@@ -1,0 +1,224 @@
+import { useState } from 'react'
+import { supabase } from '../utils/supabaseClient'
+import { waitingTime, normalizePlate } from '../utils/helpers'
+import QRScanner from './QRScanner'
+
+export default function QueueTab({ queue, loadedToday, cars, stage, currentStage, isMyStage, isLoggedIn, user, onReload }) {
+  const [search, setSearch] = useState('')
+  const [qrCode, setQrCode] = useState('')
+  const [showScanner, setShowScanner] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const isAdmin = user?.role === 'admin'
+
+  // ✅ FIXED: Waiting queue INCLUDES On Hold cars, so they KEEP their position
+  // queue from App.jsx is already sorted by arrival_time
+  const waitingQueue = queue.filter(q => q.status === 'Waiting' || q.status === 'On Hold')
+  // For display: held cars are still in waitingQueue, not a separate list
+  const holdCount = waitingQueue.filter(q => q.status === 'On Hold').length
+  // Next to load = first car that is NOT on hold (skip held)
+  const nextToLoad = waitingQueue.find(q => q.status !== 'On Hold')
+
+  function canAct() {
+    if (!user || !isLoggedIn) {
+      alert('Please login first.\nMarshal: PIN 1111 / 2222 / 3333\nAdmin: Phone + Password 9999')
+      return false
+    }
+    if (!isMyStage) {
+      if (isAdmin) return true
+      alert('View Only - This is not your stage.\nYou are: ' + user?.stage + ' Marshal\nViewing: ' + stage)
+      return false
+    }
+    return true
+  }
+
+  async function addToQueue(carOrPlate) {
+    if (!canAct()) return
+    if (adding) return
+    let car = typeof carOrPlate === 'string' ? cars.find(c => c.plate_number.replace(/\s/g, '') === normalizePlate(carOrPlate)) : carOrPlate
+    if (!car) {
+      const plate = normalizePlate(typeof carOrPlate === 'string' ? carOrPlate : carOrPlate?.plate_number || '')
+      return alert(`QR ${plate} not found in Jummotta Fleet. Ask Admin to add it in Cars.`)
+    }
+    if (queue.find(q => q.car_id === car.id)) return alert(`${car.plate_number} already in queue`)
+    setAdding(true)
+    let lat = null, lng = null, acc = null
+    try {
+      const pos = await new Promise((res, rej) => {
+        if (!navigator.geolocation) return rej('no gps')
+        navigator.geolocation.getCurrentPosition(res, rej, { timeout: 2000, maximumAge: 60000 })
+      })
+      lat = pos.coords.latitude; lng = pos.coords.longitude; acc = pos.coords.accuracy
+    } catch (e) {}
+    const { data, error } = await supabase.rpc('add_to_queue', { p_code: car.plate_number, p_stage: stage, p_lat: lat, p_lng: lng, p_acc: acc })
+    setAdding(false)
+    if (error) return alert('Error: ' + error.message)
+    if (!data?.ok) return alert(data?.message || 'Could not add car')
+    alert(data.message)
+    setSearch(''); setQrCode(''); onReload()
+  }
+
+  function addByQR() {
+    if (!canAct()) return
+    const plate = normalizePlate(qrCode)
+    if (!plate) return alert('Type QR e.g. JUMMOTTA-KDJ123A')
+    addToQueue(plate)
+  }
+
+  // ✅ FIXED: Load SKIPS held cars. If you try to load a held car, it loads the next ready one.
+  async function loadCar(entry) {
+    if (!canAct()) return
+    // If the clicked car is On Hold, don't load it - skip to next ready car
+    if (entry.status === 'On Hold') {
+      const next = waitingQueue.find(q => q.status !== 'On Hold')
+      if (!next) return alert(`⏸ ${entry.cars?.plate_number} is On Hold. No other car ready to load. Wait for driver to come back.`)
+      if (!confirm(`⏸ ${entry.cars?.plate_number} is On Hold (${entry.hold_reason || 'Driver not here'}).\nSkip him and load #${waitingQueue.indexOf(next) + 1} ${next.cars?.plate_number} instead?`)) return
+      entry = next // load the next ready car, held car stays in place
+    }
+    let { error } = await supabase.from('queue_entries').update({ status: 'Loaded', loaded_at: new Date().toISOString() }).eq('id', entry.id)
+    if (error) {
+      const { error: e2 } = await supabase.from('queue_entries').update({ status: 'Loaded' }).eq('id', entry.id)
+      if (e2) return alert('Load failed: ' + e2.message)
+    }
+    onReload()
+  }
+
+  async function removeCar(entry) {
+    if (!canAct()) return
+    if (!confirm(`Remove ${entry.cars?.plate_number}? It will stay in Fleet.`)) return
+    const { error } = await supabase.from('queue_entries').update({ status: 'Removed' }).eq('id', entry.id)
+    if (error) return alert('Remove failed: ' + error.message)
+    onReload()
+  }
+
+  // ✅ FIXED: Hold KEEPS position - does NOT change arrival_time
+  async function holdCar(entry) {
+    if (!canAct()) return
+    if (entry.status === 'On Hold') return alert('Already On Hold')
+    const pos = waitingQueue.indexOf(entry) + 1
+    const reason = prompt(`Hold ${entry.cars?.plate_number} at #${pos}? He will STAY at #${pos}, not go to end.\nWhy? (e.g. Driver not here, Puncture, Fuel)`, 'Driver not at stage')
+    if (reason === null) return
+    let { error } = await supabase.from('queue_entries').update({ status: 'On Hold', hold_reason: reason }).eq('id', entry.id)
+    if (error) {
+      const { error: e2 } = await supabase.from('queue_entries').update({ status: 'On Hold' }).eq('id', entry.id)
+      if (e2) return alert('Hold failed: ' + e2.message)
+    }
+    alert(`⏸ ${entry.cars?.plate_number} held at #${pos}. He keeps his position. When he comes back, tap Resume.`)
+    onReload()
+  }
+
+  // ✅ FIXED: Unhold / Resume KEEPS position - does NOT give new arrival_time
+  async function unholdCar(entry) {
+    if (!canAct()) return
+    const pos = waitingQueue.indexOf(entry) + 1
+    let { error } = await supabase.from('queue_entries').update({ status: 'Waiting', hold_reason: null }).eq('id', entry.id)
+    // NOTE: We do NOT update arrival_time here - that's what keeps him at #pos
+    if (error) return alert('Resume failed: ' + error.message)
+    alert(`✅ ${entry.cars?.plate_number} is back! Still at #${pos}.`)
+    onReload()
+  }
+
+  async function moveCar(entry, direction) {
+    if (!canAct()) return
+    if (direction === 'up' && !isAdmin) return alert('Only Admin can Move Up. Marshal can only Move Down + Hold. Ask Admin.')
+    const idx = waitingQueue.findIndex(q => q.id === entry.id)
+    if (direction === 'up' && idx === 0) return alert('Already #1')
+    if (direction === 'down' && idx === waitingQueue.length - 1) return alert('Already last')
+    if (direction === 'up' && isAdmin) {
+      const reason = prompt(`Move ${entry.cars?.plate_number} UP from #${idx + 1} to #${idx}? This is logged.\nWhy?`)
+      if (!reason) return
+      const { error } = await supabase.from('queue_entries').update({ hold_reason: `MOVED UP by ${user?.name}: ${reason}` }).eq('id', entry.id)
+      if (error) return alert('Move Up log failed: ' + error.message)
+    }
+    const other = direction === 'up' ? waitingQueue[idx - 1] : waitingQueue[idx + 1]
+    const tempTime = entry.arrival_time
+    const { error: e2 } = await supabase.from('queue_entries').update({ arrival_time: other.arrival_time }).eq('id', entry.id)
+    const { error: e3 } = await supabase.from('queue_entries').update({ arrival_time: tempTime }).eq('id', other.id)
+    if (e2 || e3) return alert('Move failed: ' + (e2?.message || e3?.message))
+    onReload()
+  }
+
+  const filteredCars = cars.filter(c => c.plate_number.replace(/\s/g, '').toLowerCase().includes(search.replace(/\s/g, '').toLowerCase()))
+
+  return (
+    <div style={{ padding: 12 }}>
+      <div style={{ background: user ? '#DCFCE7' : '#FEE2E2', padding: 10, borderRadius: 10, marginBottom: 12, fontSize: 13, display: 'flex', justifyContent: 'space-between' }}>
+        <span>{user ? `✅ Logged in as: ${user.name} • ${isAdmin ? 'Admin - Can manage ALL stages' : 'Marshal - ' + user.stage + ' only'}` : '❌ Not logged in'}</span>
+        <span>{isMyStage ? '✏ Can Edit' : '👁 View Only'}</span>
+      </div>
+
+      <div style={{ background: '#FEF3C7', padding: 12, borderRadius: 10, marginBottom: 12, fontSize: 13 }}><b>SMS is AUTOMATIC - Marshal does nothing.</b> System sends SMS at #4, #3, #2, #1 by itself. - Jummotta SACCO</div>
+
+      <div style={{ background: 'white', padding: 14, borderRadius: 12, marginBottom: 12 }}>
+        <b>Option 1: Scan QR on Car</b>
+        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+          <button onClick={() => { if (!canAct()) return; setShowScanner(!showScanner) }} disabled={!isMyStage} style={{ flex: 1, padding: 14, background: isMyStage ? '#0F172A' : '#CBD5E1', color: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 16 }}>
+            {showScanner ? 'Close Camera ✕' : '📷 SCAN QR ON CAR'}
+          </button>
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+          <input value={qrCode} onChange={e => setQrCode(e.target.value)} placeholder="Or type QR manually e.g. JUMMOTTA-KDJ123A" style={{ flex: 1, padding: 12, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 14 }} />
+          <button onClick={addByQR} disabled={!isMyStage || adding} style={{ padding: '12px 18px', background: '#FACC15', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>{adding ? 'Adding...' : 'Add'}</button>
+        </div>
+      </div>
+
+      {showScanner && isMyStage && <QRScanner onScan={(text) => { setQrCode(text); setShowScanner(false); addToQueue(text) }} onClose={() => setShowScanner(false)} />}
+
+      <div style={{ background: 'white', padding: 14, borderRadius: 12, marginBottom: 12 }}>
+        <b>Option 2: Search Plate</b>
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search Plate... e.g. KDJ 123A" style={{ width: '100%', padding: 12, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 16, marginTop: 8, boxSizing: 'border-box' }} />
+        {search && filteredCars.map(car => (
+          <div key={car.id} onClick={() => addToQueue(car)} style={{ padding: 12, borderBottom: '1px solid #E2E8F0', cursor: 'pointer', display: 'flex', justifyContent: 'space-between' }}>
+            <span><b>{car.plate_number}</b> - {car.vehicle_type} - {car.drivers?.full_name || 'No Driver'}</span><span style={{ color: '#059669', fontWeight: 'bold' }}>+ Add → #{waitingQueue.length + 1}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* ✅ NEXT TO LOAD now SKIPS held cars */}
+      {nextToLoad && (
+        <div style={{ background: '#22C55E', color: 'white', padding: 16, borderRadius: 12, marginBottom: 12 }}>
+          <div style={{ fontSize: 12 }}>NEXT TO LOAD - {currentStage?.name} {holdCount > 0 ? `• ${holdCount} on Hold (skipped)` : ''}</div>
+          <div style={{ fontSize: 22, fontWeight: 'bold' }}>#{waitingQueue.indexOf(nextToLoad) + 1} {nextToLoad.cars?.plate_number} - {nextToLoad.drivers?.full_name}</div>
+          <div>Waiting {waitingTime(nextToLoad.arrival_time)} | {nextToLoad.cars?.vehicle_type}</div>
+          <button onClick={() => loadCar(nextToLoad)} disabled={!isMyStage} style={{ marginTop: 10, padding: '12px 20px', background: 'white', border: 'none', borderRadius: 8, fontWeight: 'bold' }}>LOAD NOW →</button>
+        </div>
+      )}
+      {!nextToLoad && waitingQueue.length > 0 && (
+        <div style={{ background: '#FEF3C7', padding: 16, borderRadius: 12, marginBottom: 12, textAlign: 'center', fontWeight: 'bold' }}>⏸ All cars On Hold — waiting for drivers to come back. No car to load now.</div>
+      )}
+
+      <h3>Waiting Queue - {currentStage?.name} ({waitingQueue.length}) {holdCount > 0 && <span style={{ fontSize: 13, color: '#D97706' }}>• {holdCount} On Hold</span>}</h3>
+      {waitingQueue.length === 0 && <div style={{ background: 'white', padding: 20, borderRadius: 12, textAlign: 'center' }}>No cars waiting - Stage is clear ✅</div>}
+      {waitingQueue.map((q, i) => {
+        const isHeld = q.status === 'On Hold'
+        return (
+          <div key={q.id} style={{ background: isHeld ? '#FFFBEB' : 'white', padding: 14, borderRadius: 12, marginBottom: 10, border: isHeld ? '2px dashed #F59E0B' : (i < 4 ? '3px solid #FACC15' : '1px solid #E2E8F0'), opacity: isHeld ? 0.85 : 1 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 20, fontWeight: 'bold' }}>#{i + 1} {q.cars?.plate_number}</span>
+              {isHeld
+                ? <span style={{ fontSize: 12, background: '#FEF3C7', padding: '4px 8px', borderRadius: 20, fontWeight: 'bold' }}>⏸ ON HOLD - Keeps #{i + 1}</span>
+                : <span style={{ fontSize: 12, background: '#FEF3C7', padding: '4px 8px', borderRadius: 20 }}>{i < 4 ? 'SMS Sent ✓' : 'SMS at #4'}</span>}
+            </div>
+            <div style={{ fontSize: 14 }}>{q.drivers?.full_name || 'No Driver'} • {q.drivers?.phone_number || ''} • {q.cars?.vehicle_type}</div>
+            <div style={{ fontSize: 13, color: '#64748B' }}>Arrived: {new Date(q.arrival_time).toLocaleTimeString()} • Waiting: {waitingTime(q.arrival_time)}</div>
+            {isHeld && <div style={{ fontSize: 13, color: '#92400E', marginTop: 4, fontWeight: 'bold' }}>⏸ Reason: {q.hold_reason || 'Driver not at stage'} — Will be SKIPPED until he comes back, but stays at #{i + 1}</div>}
+            {q.hold_reason && q.hold_reason.startsWith('MOVED UP') && !isHeld && <div style={{ fontSize: 12, color: '#DC2626', marginTop: 4 }}>⚠ {q.hold_reason}</div>}
+            <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+              {isAdmin && <button onClick={() => moveCar(q, 'up')} disabled={!isMyStage || i === 0} style={{ padding: '8px 10px', background: '#E0E7FF', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>⬆ Up (Admin)</button>}
+              <button onClick={() => moveCar(q, 'down')} disabled={!isMyStage || i === waitingQueue.length - 1} style={{ padding: '8px 10px', background: '#E0E7FF', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>⬇ Down</button>
+              {isHeld
+                ? <button onClick={() => unholdCar(q)} disabled={!isMyStage} style={{ padding: '8px 10px', background: '#22C55E', color: 'white', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>✅ Resume - Back at #{i + 1}</button>
+                : <button onClick={() => holdCar(q)} disabled={!isMyStage} style={{ padding: '8px 10px', background: '#FEF3C7', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>⏸ Hold - Keep #{i + 1}</button>}
+              <button onClick={() => loadCar(q)} disabled={!isMyStage || isHeld} style={{ padding: '8px 10px', background: isHeld ? '#E2E8F0' : '#22C55E', color: isHeld ? '#64748B' : 'white', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>{isHeld ? '⏸ Skipped' : 'Load Now'}</button>
+              <button onClick={() => removeCar(q)} disabled={!isMyStage} style={{ padding: '8px 10px', background: '#FEE2E2', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>Remove</button>
+            </div>
+            {!isAdmin && <div style={{ fontSize: 11, color: '#64748B', marginTop: 6 }}>Marshal: Hold + Move Down only. Move Up = Admin only.</div>}
+          </div>
+        )
+      })}
+
+      {loadedToday.length > 0 && <div style={{ marginTop: 20 }}><h3>Loaded Today - Will Clear</h3>{loadedToday.map(l => (
+        <div key={l.id} style={{ background: '#F8FAFC', padding: 10, borderRadius: 8, marginBottom: 6, fontSize: 13 }}>✅ {l.cars?.plate_number} - {l.drivers?.full_name} - Loaded {new Date(l.loaded_at).toLocaleTimeString()}</div>
+      ))}</div>}
+    </div>
+  )
+}
