@@ -10,12 +10,8 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
   const [adding, setAdding] = useState(false)
   const isAdmin = user?.role === 'admin'
 
-  // ✅ FIXED: Waiting queue INCLUDES On Hold cars, so they KEEP their position
-  // queue from App.jsx is already sorted by arrival_time
   const waitingQueue = queue.filter(q => q.status === 'Waiting' || q.status === 'On Hold')
-  // For display: held cars are still in waitingQueue, not a separate list
   const holdCount = waitingQueue.filter(q => q.status === 'On Hold').length
-  // Next to load = first car that is NOT on hold (skip held)
   const nextToLoad = waitingQueue.find(q => q.status !== 'On Hold')
 
   function canAct() {
@@ -31,6 +27,19 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
     return true
   }
 
+  // ✅ OFFLINE HELPERS — save queue to phone
+  function getLocalQueue() {
+    try { return JSON.parse(localStorage.getItem(`queue_${stage}`) || '[]') } catch { return [] }
+  }
+  function saveLocalQueue(q) {
+    localStorage.setItem(`queue_${stage}`, JSON.stringify(q))
+  }
+  function addPending(action) {
+    const pending = JSON.parse(localStorage.getItem('pending_queue') || '[]')
+    pending.push({ ...action, stage_id: stage, created_at: new Date().toISOString() })
+    localStorage.setItem('pending_queue', JSON.stringify(pending))
+  }
+
   async function addToQueue(carOrPlate) {
     if (!canAct()) return
     if (adding) return
@@ -40,6 +49,28 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
       return alert(`QR ${plate} not found in Jummotta Fleet. Ask Admin to add it in Cars.`)
     }
     if (queue.find(q => q.car_id === car.id)) return alert(`${car.plate_number} already in queue`)
+
+    // ✅ OFFLINE ADD: Save on phone, sync later
+    if (!navigator.onLine) {
+      const localEntry = {
+        id: `temp-${Date.now()}`,
+        car_id: car.id,
+        driver_id: car.assigned_driver_id || null,
+        stage_id: stage,
+        status: 'Waiting',
+        arrival_time: new Date().toISOString(),
+        cars: { plate_number: car.plate_number },
+        drivers: car.drivers || { full_name: car.driver_name || 'No Driver', phone_number: '' },
+        _offline: true,
+      }
+      const updated = [...getLocalQueue(), localEntry]
+      saveLocalQueue(updated)
+      addPending({ type: 'add', plate: car.plate_number, car_id: car.id })
+      alert(`⚠️ OFFLINE — ${car.plate_number} added on this phone at #${updated.length}.\nIt will sync to all phones when internet returns.`)
+      setSearch(''); setQrCode(''); onReload()
+      return
+    }
+
     setAdding(true)
     let lat = null, lng = null, acc = null
     try {
@@ -64,16 +95,28 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
     addToQueue(plate)
   }
 
-  // ✅ FIXED: Load SKIPS held cars. If you try to load a held car, it loads the next ready one.
   async function loadCar(entry) {
     if (!canAct()) return
-    // If the clicked car is On Hold, don't load it - skip to next ready car
     if (entry.status === 'On Hold') {
       const next = waitingQueue.find(q => q.status !== 'On Hold')
       if (!next) return alert(`⏸ ${entry.cars?.plate_number} is On Hold. No other car ready to load. Wait for driver to come back.`)
       if (!confirm(`⏸ ${entry.cars?.plate_number} is On Hold (${entry.hold_reason || 'Driver not here'}).\nSkip him and load #${waitingQueue.indexOf(next) + 1} ${next.cars?.plate_number} instead?`)) return
-      entry = next // load the next ready car, held car stays in place
+      entry = next
     }
+
+    // ✅ OFFLINE LOAD: Remove from phone queue, save to loaded
+    if (!navigator.onLine) {
+      const updated = getLocalQueue().filter(q => q.id !== entry.id)
+      saveLocalQueue(updated)
+      const loaded = JSON.parse(localStorage.getItem(`loaded_${stage}`) || '[]')
+      loaded.unshift({ ...entry, status: 'Loaded', loaded_at: new Date().toISOString() })
+      localStorage.setItem(`loaded_${stage}`, JSON.stringify(loaded))
+      addPending({ type: 'load', queue_id: entry.id, plate: entry.cars?.plate_number })
+      alert(`⚠️ OFFLINE — ${entry.cars?.plate_number} loaded on this phone.\nWill sync when internet returns.`)
+      onReload()
+      return
+    }
+
     let { error } = await supabase.from('queue_entries').update({ status: 'Loaded', loaded_at: new Date().toISOString() }).eq('id', entry.id)
     if (error) {
       const { error: e2 } = await supabase.from('queue_entries').update({ status: 'Loaded' }).eq('id', entry.id)
@@ -85,18 +128,32 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
   async function removeCar(entry) {
     if (!canAct()) return
     if (!confirm(`Remove ${entry.cars?.plate_number}? It will stay in Fleet.`)) return
+    if (!navigator.onLine) {
+      saveLocalQueue(getLocalQueue().filter(q => q.id !== entry.id))
+      addPending({ type: 'remove', queue_id: entry.id, plate: entry.cars?.plate_number })
+      alert(`⚠️ OFFLINE — ${entry.cars?.plate_number} removed on this phone. Will sync later.`)
+      onReload()
+      return
+    }
     const { error } = await supabase.from('queue_entries').update({ status: 'Removed' }).eq('id', entry.id)
     if (error) return alert('Remove failed: ' + error.message)
     onReload()
   }
 
-  // ✅ FIXED: Hold KEEPS position - does NOT change arrival_time
   async function holdCar(entry) {
     if (!canAct()) return
     if (entry.status === 'On Hold') return alert('Already On Hold')
     const pos = waitingQueue.indexOf(entry) + 1
     const reason = prompt(`Hold ${entry.cars?.plate_number} at #${pos}? He will STAY at #${pos}, not go to end.\nWhy? (e.g. Driver not here, Puncture, Fuel)`, 'Driver not at stage')
     if (reason === null) return
+    if (!navigator.onLine) {
+      const updated = getLocalQueue().map(q => q.id === entry.id ? { ...q, status: 'On Hold', hold_reason: reason } : q)
+      saveLocalQueue(updated)
+      addPending({ type: 'hold', queue_id: entry.id, plate: entry.cars?.plate_number, reason })
+      alert(`⚠️ OFFLINE — ${entry.cars?.plate_number} held at #${pos} on this phone. Will sync later.`)
+      onReload()
+      return
+    }
     let { error } = await supabase.from('queue_entries').update({ status: 'On Hold', hold_reason: reason }).eq('id', entry.id)
     if (error) {
       const { error: e2 } = await supabase.from('queue_entries').update({ status: 'On Hold' }).eq('id', entry.id)
@@ -106,12 +163,18 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
     onReload()
   }
 
-  // ✅ FIXED: Unhold / Resume KEEPS position - does NOT give new arrival_time
   async function unholdCar(entry) {
     if (!canAct()) return
     const pos = waitingQueue.indexOf(entry) + 1
+    if (!navigator.onLine) {
+      const updated = getLocalQueue().map(q => q.id === entry.id ? { ...q, status: 'Waiting', hold_reason: null } : q)
+      saveLocalQueue(updated)
+      addPending({ type: 'unhold', queue_id: entry.id, plate: entry.cars?.plate_number })
+      alert(`⚠️ OFFLINE — ${entry.cars?.plate_number} resumed at #${pos} on this phone. Will sync later.`)
+      onReload()
+      return
+    }
     let { error } = await supabase.from('queue_entries').update({ status: 'Waiting', hold_reason: null }).eq('id', entry.id)
-    // NOTE: We do NOT update arrival_time here - that's what keeps him at #pos
     if (error) return alert('Resume failed: ' + error.message)
     alert(`✅ ${entry.cars?.plate_number} is back! Still at #${pos}.`)
     onReload()
@@ -123,6 +186,22 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
     const idx = waitingQueue.findIndex(q => q.id === entry.id)
     if (direction === 'up' && idx === 0) return alert('Already #1')
     if (direction === 'down' && idx === waitingQueue.length - 1) return alert('Already last')
+    if (!navigator.onLine) {
+      // ✅ OFFLINE MOVE: Swap arrival_time locally
+      const local = getLocalQueue()
+      const li = local.findIndex(q => q.id === entry.id)
+      const oi = direction === 'up' ? li - 1 : li + 1
+      if (li < 0 || oi < 0 || oi >= local.length) return alert('Cannot move offline')
+      const tmp = local[li].arrival_time
+      local[li].arrival_time = local[oi].arrival_time
+      local[oi].arrival_time = tmp
+      local.sort((a, b) => new Date(a.arrival_time) - new Date(b.arrival_time))
+      saveLocalQueue(local)
+      addPending({ type: 'move', queue_id: entry.id, direction, plate: entry.cars?.plate_number })
+      alert(`⚠️ OFFLINE — Moved on this phone. Will sync later.`)
+      onReload()
+      return
+    }
     if (direction === 'up' && isAdmin) {
       const reason = prompt(`Move ${entry.cars?.plate_number} UP from #${idx + 1} to #${idx}? This is logged.\nWhy?`)
       if (!reason) return
@@ -141,6 +220,8 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
 
   return (
     <div style={{ padding: 12 }}>
+      {!navigator.onLine && <div style={{ background: '#FEF3C7', border: '1px solid #FDE68A', padding: '8px 12px', borderRadius: 10, marginBottom: 12, fontSize: 13, fontWeight: 700, color: '#92400E', textAlign: 'center' }}>⚠️ OFFLINE — Changes saved on this phone, will sync when internet returns</div>}
+
       <div style={{ background: user ? '#DCFCE7' : '#FEE2E2', padding: 10, borderRadius: 10, marginBottom: 12, fontSize: 13, display: 'flex', justifyContent: 'space-between' }}>
         <span>{user ? `✅ Logged in as: ${user.name} • ${isAdmin ? 'Admin - Can manage ALL stages' : 'Marshal - ' + user.stage + ' only'}` : '❌ Not logged in'}</span>
         <span>{isMyStage ? '✏ Can Edit' : '👁 View Only'}</span>
@@ -173,7 +254,6 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
         ))}
       </div>
 
-      {/* ✅ NEXT TO LOAD now SKIPS held cars */}
       {nextToLoad && (
         <div style={{ background: '#22C55E', color: 'white', padding: 16, borderRadius: 12, marginBottom: 12 }}>
           <div style={{ fontSize: 12 }}>NEXT TO LOAD - {currentStage?.name} {holdCount > 0 ? `• ${holdCount} on Hold (skipped)` : ''}</div>
@@ -193,7 +273,7 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
         return (
           <div key={q.id} style={{ background: isHeld ? '#FFFBEB' : 'white', padding: 14, borderRadius: 12, marginBottom: 10, border: isHeld ? '2px dashed #F59E0B' : (i < 4 ? '3px solid #FACC15' : '1px solid #E2E8F0'), opacity: isHeld ? 0.85 : 1 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 20, fontWeight: 'bold' }}>#{i + 1} {q.cars?.plate_number}</span>
+              <span style={{ fontSize: 20, fontWeight: 'bold' }}>#{i + 1} {q.cars?.plate_number} {q._offline ? <span style={{ fontSize: 11, background: '#FEF3C7', padding: '2px 6px', borderRadius: 999 }}>⚠️ OFFLINE - Not synced</span> : ''}</span>
               {isHeld
                 ? <span style={{ fontSize: 12, background: '#FEF3C7', padding: '4px 8px', borderRadius: 20, fontWeight: 'bold' }}>⏸ ON HOLD - Keeps #{i + 1}</span>
                 : <span style={{ fontSize: 12, background: '#FEF3C7', padding: '4px 8px', borderRadius: 20 }}>{i < 4 ? 'SMS Sent ✓' : 'SMS at #4'}</span>}
