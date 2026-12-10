@@ -7,7 +7,8 @@ const VEHICLE = {
   '11-seater': { icon: '🚐', bg: '#FEF3C7', label: '11-Seater' },
 }
 
-const INPUT_STYLE = { padding: 12, borderRadius: 10, border: '1px solid #E2E8F0', width: '100%', boxSizing: 'border-box', fontSize: 15, background: 'white' }
+// ✅ FIX: Force dark text in ALL inputs — stops white-on-white while adding car on phone
+const INPUT_STYLE = { padding: 12, borderRadius: 10, border: '1px solid #E2E8F0', width: '100%', boxSizing: 'border-box', fontSize: 15, background: 'white', color: '#0F172A', WebkitTextFillColor: '#0F172A', WebkitAppearance: 'none', appearance: 'none', outline: 'none' }
 
 // ✅ Only colors — NO stage names, NO stage ids
 const STAGE_COLORS = [
@@ -21,11 +22,9 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
   const [editingCar, setEditingCar] = useState(null)
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
-  // ✅ FIX: form was commented out — restored. NO capacity, stages from DB only.
   const [form, setForm] = useState({ plate_number: '', vehicle_type: '8-seater', colour: 'White', home_stage: stages[0]?.id || '', assigned_driver_id: '', status: 'Active' })
   const isAdmin = user?.role === 'admin'
 
-  // ✅ Stages ONLY from DB prop
   function getStage(id) {
     const idx = stages.findIndex(s => s.id === id)
     if (idx >= 0) {
@@ -67,6 +66,15 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
 
   return (
     <div style={{ padding: '16px 12px', maxWidth: 920, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+      <style>{`
+        * { box-sizing: border-box; }
+        /* ✅ FIX: iPhone forces input text white — override everywhere */
+        input, select, textarea { color: #0F172A !important; -webkit-text-fill-color: #0F172A !important; background: white !important; -webkit-appearance: none; appearance: none; }
+        input::placeholder { color: #94A3B8 !important; -webkit-text-fill-color: #94A3B8 !important; opacity: 1; }
+        select option { color: #0F172A; background: white; }
+        button { -webkit-appearance: none; appearance: none; }
+      `}</style>
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
         <div style={{ background: '#0F172A', color: 'white', borderRadius: 18, padding: '16px', boxShadow: '0 8px 24px rgba(15,23,42,0.25)' }}>
           <div style={{ fontSize: 11, opacity: 0.7, letterSpacing: 1, fontWeight: 700 }}>TOTAL FLEET</div>
@@ -88,9 +96,9 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
       <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap', width: '100%', boxSizing: 'border-box' }}>
         <div style={{ flex: '1 1 220px', minWidth: 0, position: 'relative' }}>
           <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', fontSize: 18 }}>🔍</span>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search plate or driver..." style={{ width: '100%', boxSizing: 'border-box', padding: '14px 14px 14px 44px', borderRadius: 14, border: '1px solid #E2E8F0', background: 'white', fontSize: 15, outline: 'none', boxShadow: '0 2px 10px rgba(0,0,0,0.04)' }} />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search plate or driver..." style={{ width: '100%', boxSizing: 'border-box', padding: '14px 14px 14px 44px', borderRadius: 14, border: '1px solid #E2E8F0', background: 'white', color: '#0F172A', WebkitTextFillColor: '#0F172A', fontSize: 15, outline: 'none', boxShadow: '0 2px 10px rgba(0,0,0,0.04)' }} />
         </div>
-        {isAdmin && <button onClick={startAdd} style={{ flex: '0 0 auto', padding: '14px 20px', background: '#FACC15', border: 'none', borderRadius: 14, fontWeight: 900, fontSize: 15, boxShadow: '0 4px 14px rgba(250,204,21,0.4)', whiteSpace: 'nowrap', cursor: 'pointer' }}>+ Add Car</button>}
+        {isAdmin && <button onClick={startAdd} style={{ flex: '0 0 auto', padding: '14px 20px', background: '#FACC15', color: '#0F172A', WebkitTextFillColor: '#0F172A', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 14, fontWeight: 900, fontSize: 15, boxShadow: '0 4px 14px rgba(250,204,21,0.4)', whiteSpace: 'nowrap', cursor: 'pointer' }}>+ Add Car</button>}
       </div>
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, overflowX: 'auto', paddingBottom: 2 }}>
@@ -100,13 +108,14 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
           { id: 'inactive', label: `Inactive • ${cars.length - active}` },
           { id: 'no-driver', label: `No Driver • ${noDriver}` },
         ].map(f => (
-          <button key={f.id} onClick={() => setFilter(f.id)} style={{ padding: '8px 16px', borderRadius: 999, border: 'none', fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap', background: filter === f.id ? '#0F172A' : 'white', color: filter === f.id ? 'white' : '#475569', boxShadow: '0 1px 6px rgba(0,0,0,0.06)' }}>{f.label}</button>
+          <button key={f.id} onClick={() => setFilter(f.id)} style={{ padding: '8px 16px', borderRadius: 999, border: 'none', fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap', background: filter === f.id ? '#0F172A' : 'white', color: filter === f.id ? 'white' : '#475569', WebkitTextFillColor: filter === f.id ? 'white' : '#475569', WebkitAppearance: 'none', appearance: 'none' }}>{f.label}</button>
         ))}
       </div>
 
       {showForm && isAdmin && (
         <form onSubmit={handleSave} style={{ background: 'white', borderRadius: 18, padding: 18, marginBottom: 16, boxShadow: '0 4px 20px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', gap: 10, width: '100%', boxSizing: 'border-box' }}>
-          <b style={{ fontSize: 17 }}>{editingCar ? `✏ Edit ${editingCar.plate_number}` : '➕ New Car to Fleet'}</b>
+          <b style={{ fontSize: 17, color: '#0F172A' }}>{editingCar ? `✏ Edit ${editingCar.plate_number}` : '➕ New Car to Fleet'}</b>
+          {/* ✅ All inputs now show text while adding/editing on phone */}
           <input value={form.plate_number} onChange={e => setForm({ ...form, plate_number: e.target.value })} placeholder="Plate e.g. KDJ123A" required style={INPUT_STYLE} />
           <select value={form.vehicle_type} onChange={e => setForm({ ...form, vehicle_type: e.target.value })} style={INPUT_STYLE}>
             <option value="8-seater">8-Seater (Most cars)</option>
@@ -118,7 +127,10 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
           </select>
           <select value={form.assigned_driver_id} onChange={e => setForm({ ...form, assigned_driver_id: e.target.value })} style={INPUT_STYLE}><option value="">No Driver</option>{drivers.map(d => <option key={d.id} value={d.id}>{d.full_name}</option>)}</select>
           <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })} style={INPUT_STYLE}><option>Active</option><option>Inactive</option></select>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button type="submit" style={{ flex: '1 1 140px', padding: 12, background: '#0F172A', color: 'white', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>{editingCar ? 'Save Changes' : 'Save Car'}</button><button type="button" onClick={() => setShowForm(false)} style={{ flex: '1 1 140px', padding: 12, background: '#E2E8F0', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>Cancel</button></div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="submit" style={{ flex: '1 1 140px', padding: 12, background: '#0F172A', color: 'white', WebkitTextFillColor: 'white', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>{editingCar ? 'Save Changes' : 'Save Car'}</button>
+            <button type="button" onClick={() => setShowForm(false)} style={{ flex: '1 1 140px', padding: 12, background: '#E2E8F0', color: '#0F172A', WebkitTextFillColor: '#0F172A', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>Cancel</button>
+          </div>
         </form>
       )}
 
@@ -142,8 +154,8 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
                     <span style={{ fontSize: 12, fontWeight: 700, background: st.bg, color: st.text, padding: '5px 10px', borderRadius: 999 }}>● {st.label}</span>
-                    <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999 }}>{veh.label}</span>
-                    <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999 }}>🎨 {c.colour}</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999, color: '#0F172A' }}>{veh.label}</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999, color: '#0F172A' }}>🎨 {c.colour}</span>
                   </div>
                   <div style={{ marginTop: 10, fontSize: 13, color: '#64748B', wordBreak: 'break-all' }}>
                     QR Code: <span style={{ fontFamily: 'monospace', background: '#0F172A', color: '#FACC15', padding: '3px 8px', borderRadius: 6, fontSize: 12, fontWeight: 700 }}>JUMMOTTA-{c.plate_number}</span>
@@ -154,7 +166,7 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       {c.drivers?.full_name ? (
-                        <><div style={{ fontWeight: 800, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.drivers.full_name}</div><div style={{ fontSize: 12, color: '#475569' }}>📞 {c.drivers.phone_number} • Driver</div></>
+                        <><div style={{ fontWeight: 800, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#0F172A' }}>{c.drivers.full_name}</div><div style={{ fontSize: 12, color: '#475569' }}>📞 {c.drivers.phone_number} • Driver</div></>
                       ) : (
                         <><div style={{ fontWeight: 800, fontSize: 14, color: '#9A3412' }}>No Driver Assigned</div><div style={{ fontSize: 12, color: '#9A3412' }}>Tap Edit to assign a driver</div></>
                       )}
@@ -164,8 +176,8 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
                 </div>
                 {isAdmin && (
                   <div style={{ display: 'flex', flexDirection: 'row', gap: 8, flexShrink: 0, width: '100%' }}>
-                    <button onClick={() => startEdit(c)} style={{ flex: 1, padding: '10px 16px', background: '#0F172A', color: 'white', border: 'none', borderRadius: 11, fontWeight: 800, fontSize: 13, boxShadow: '0 4px 12px rgba(15,23,42,0.2)', cursor: 'pointer' }}>✏ Edit</button>
-                    <button onClick={() => handleDelete(c)} style={{ flex: 1, padding: '10px 16px', background: '#FFF1F2', color: '#BE123C', border: 'none', borderRadius: 11, fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>Delete</button>
+                    <button onClick={() => startEdit(c)} style={{ flex: 1, padding: '10px 16px', background: '#0F172A', color: 'white', WebkitTextFillColor: 'white', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 11, fontWeight: 800, fontSize: 13, boxShadow: '0 4px 12px rgba(15,23,42,0.2)', cursor: 'pointer' }}>✏ Edit</button>
+                    <button onClick={() => handleDelete(c)} style={{ flex: 1, padding: '10px 16px', background: '#FFF1F2', color: '#BE123C', WebkitTextFillColor: '#BE123C', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 11, fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>Delete</button>
                   </div>
                 )}
               </div>
