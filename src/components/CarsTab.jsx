@@ -8,7 +8,7 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
   const [editingCar, setEditingCar] = useState(null)
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
-  // ✅ NO vehicle_type, NO home_stage — car has no fixed type, no fixed stage
+  // ✅ Only what you need: Plate, Colour, Driver, Status
   const [form, setForm] = useState({ plate_number: '', colour: 'White', assigned_driver_id: '', status: 'Active' })
   const isAdmin = user?.role === 'admin'
 
@@ -18,7 +18,7 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
   async function handleSave(e) {
     e.preventDefault()
     let plate = form.plate_number.toUpperCase().replace(/\s/g, '')
-    // ✅ Only columns that exist in your cars table — NO vehicle_type sent
+    // ✅ NO capacity, NO vehicle_type, NO home_stage sent
     if (editingCar) {
       const { error } = await supabase.from('cars').update({ plate_number: plate, colour: form.colour, assigned_driver_id: form.assigned_driver_id || null, status: form.status }).eq('id', editingCar.id)
       if (error) return alert(error.message)
