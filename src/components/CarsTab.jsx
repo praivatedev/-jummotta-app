@@ -1,53 +1,37 @@
 import { useState } from 'react'
 import { supabase } from '../utils/supabaseClient'
 
-// ✅ Vehicle type only — NO capacity anywhere in this file
 const VEHICLE = {
   '8-seater': { icon: '🚐', bg: '#DCFCE7', label: '8-Seater' },
   '11-seater': { icon: '🚐', bg: '#FEF3C7', label: '11-Seater' },
 }
 
-// ✅ FIX: Force dark text in ALL inputs — stops white-on-white while adding car on phone
 const INPUT_STYLE = { padding: 12, borderRadius: 10, border: '1px solid #E2E8F0', width: '100%', boxSizing: 'border-box', fontSize: 15, background: 'white', color: '#0F172A', WebkitTextFillColor: '#0F172A', WebkitAppearance: 'none', appearance: 'none', outline: 'none' }
-
-// ✅ Only colors — NO stage names, NO stage ids
-const STAGE_COLORS = [
-  { bg: '#FEF08A', text: '#713F12' },
-  { bg: '#BFDBFE', text: '#1E3A8A' },
-  { bg: '#E9D5FF', text: '#581C87' },
-]
 
 export default function CarsTab({ cars, drivers, user, stages = [], onReload }) {
   const [showForm, setShowForm] = useState(false)
   const [editingCar, setEditingCar] = useState(null)
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
-  const [form, setForm] = useState({ plate_number: '', vehicle_type: '8-seater', colour: 'White', home_stage: stages[0]?.id || '', assigned_driver_id: '', status: 'Active' })
+  // ✅ NO home_stage at all — car has no fixed stage
+  const [form, setForm] = useState({ plate_number: '', vehicle_type: '8-seater', colour: 'White', assigned_driver_id: '', status: 'Active' })
   const isAdmin = user?.role === 'admin'
 
-  function getStage(id) {
-    const idx = stages.findIndex(s => s.id === id)
-    if (idx >= 0) {
-      const c = STAGE_COLORS[idx % STAGE_COLORS.length]
-      return { label: stages[idx].name, bg: c.bg, text: c.text }
-    }
-    return { label: id || '—', bg: '#BBF7D0', text: '#14532D' }
-  }
-
-  function startAdd() { setEditingCar(null); setForm({ plate_number: '', vehicle_type: '8-seater', colour: 'White', home_stage: stages[0]?.id || '', assigned_driver_id: '', status: 'Active' }); setShowForm(true) }
-  function startEdit(c) { setEditingCar(c); setForm({ plate_number: c.plate_number, vehicle_type: c.vehicle_type || '8-seater', colour: c.colour || 'White', home_stage: c.home_stage || stages[0]?.id || '', assigned_driver_id: c.assigned_driver_id || '', status: c.status || 'Active' }); setShowForm(true) }
+  function startAdd() { setEditingCar(null); setForm({ plate_number: '', vehicle_type: '8-seater', colour: 'White', assigned_driver_id: '', status: 'Active' }); setShowForm(true) }
+  function startEdit(c) { setEditingCar(c); setForm({ plate_number: c.plate_number, vehicle_type: c.vehicle_type || '8-seater', colour: c.colour || 'White', assigned_driver_id: c.assigned_driver_id || '', status: c.status || 'Active' }); setShowForm(true) }
 
   async function handleSave(e) {
     e.preventDefault()
     let plate = form.plate_number.toUpperCase().replace(/\s/g, '')
+    // ✅ NO stage saved — car can queue at ANY stage, stage is decided at scan time
     if (editingCar) {
-      const { error } = await supabase.from('cars').update({ plate_number: plate, vehicle_type: form.vehicle_type, colour: form.colour, home_stage: form.home_stage, assigned_driver_id: form.assigned_driver_id || null, status: form.status }).eq('id', editingCar.id)
+      const { error } = await supabase.from('cars').update({ plate_number: plate, vehicle_type: form.vehicle_type, colour: form.colour, assigned_driver_id: form.assigned_driver_id || null, status: form.status }).eq('id', editingCar.id)
       if (error) return alert(error.message)
       alert(`${plate} updated ✅`)
     } else {
-      const { error } = await supabase.from('cars').insert({ plate_number: plate, vehicle_type: form.vehicle_type, owner_name: 'Jummotta', colour: form.colour, home_stage: form.home_stage, assigned_driver_id: form.assigned_driver_id || null, status: form.status })
+      const { error } = await supabase.from('cars').insert({ plate_number: plate, vehicle_type: form.vehicle_type, owner_name: 'Jummotta', colour: form.colour, assigned_driver_id: form.assigned_driver_id || null, status: form.status })
       if (error) return alert(error.message)
-      alert(`${plate} added ✅`)
+      alert(`${plate} added ✅ — Can queue at any stage`)
     }
     setShowForm(false); setEditingCar(null); onReload()
   }
@@ -68,7 +52,6 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
     <div style={{ padding: '16px 12px', maxWidth: 920, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       <style>{`
         * { box-sizing: border-box; }
-        /* ✅ FIX: iPhone forces input text white — override everywhere */
         input, select, textarea { color: #0F172A !important; -webkit-text-fill-color: #0F172A !important; background: white !important; -webkit-appearance: none; appearance: none; }
         input::placeholder { color: #94A3B8 !important; -webkit-text-fill-color: #94A3B8 !important; opacity: 1; }
         select option { color: #0F172A; background: white; }
@@ -115,17 +98,22 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
       {showForm && isAdmin && (
         <form onSubmit={handleSave} style={{ background: 'white', borderRadius: 18, padding: 18, marginBottom: 16, boxShadow: '0 4px 20px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', gap: 10, width: '100%', boxSizing: 'border-box' }}>
           <b style={{ fontSize: 17, color: '#0F172A' }}>{editingCar ? `✏ Edit ${editingCar.plate_number}` : '➕ New Car to Fleet'}</b>
-          {/* ✅ All inputs now show text while adding/editing on phone */}
           <input value={form.plate_number} onChange={e => setForm({ ...form, plate_number: e.target.value })} placeholder="Plate e.g. KDJ123A" required style={INPUT_STYLE} />
           <select value={form.vehicle_type} onChange={e => setForm({ ...form, vehicle_type: e.target.value })} style={INPUT_STYLE}>
             <option value="8-seater">8-Seater (Most cars)</option>
             <option value="11-seater">11-Seater (Few cars)</option>
           </select>
           <input value={form.colour} onChange={e => setForm({ ...form, colour: e.target.value })} placeholder="Colour" style={INPUT_STYLE} />
-          <select value={form.home_stage} onChange={e => setForm({ ...form, home_stage: e.target.value })} style={INPUT_STYLE}>
-            {stages.map(s => <option key={s.id} value={s.id}>{s.name}{s.route ? ` • ${s.route}` : ''}</option>)}
+          <select value={form.assigned_driver_id} onChange={e => setForm({ ...form, assigned_driver_id: e.target.value })} style={INPUT_STYLE}>
+            <option value="">No Driver</option>
+            {drivers.map(d => <option key={d.id} value={d.id}>{d.full_name}</option>)}
           </select>
-          <select value={form.assigned_driver_id} onChange={e => setForm({ ...form, assigned_driver_id: e.target.value })} style={INPUT_STYLE}><option value="">No Driver</option>{drivers.map(d => <option key={d.id} value={d.id}>{d.full_name}</option>)}</select>
+
+          {/* ✅ No Stage field — car goes where it is scanned */}
+          <div style={{ background: '#DCFCE7', border: '1px solid #BBF7D0', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#0F172A' }}>
+            📍 <b>No fixed stage.</b> Car will queue at whichever stage marshal scans it today. No Edit needed when it moves stage.
+          </div>
+
           <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })} style={INPUT_STYLE}><option>Active</option><option>Inactive</option></select>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="submit" style={{ flex: '1 1 140px', padding: 12, background: '#0F172A', color: 'white', WebkitTextFillColor: 'white', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>{editingCar ? 'Save Changes' : 'Save Car'}</button>
@@ -137,7 +125,6 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {filtered.length === 0 && <div style={{ background: 'white', borderRadius: 16, padding: 32, textAlign: 'center', color: '#64748B' }}>No cars found. Try another search.</div>}
         {filtered.map(c => {
-          const st = getStage(c.home_stage)
           const veh = VEHICLE[c.vehicle_type] || VEHICLE['8-seater']
           const isActive = c.status === 'Active'
           return (
@@ -153,7 +140,7 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
                     <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: isActive ? '#DCFCE7' : '#FEE2E2', color: isActive ? '#14532D' : '#7F1D1D' }}>{isActive ? '● ACTIVE' : '● INACTIVE'}</span>
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, background: st.bg, color: st.text, padding: '5px 10px', borderRadius: 999 }}>● {st.label}</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, background: '#E0E7FF', color: '#1E3A8A', padding: '5px 10px', borderRadius: 999 }}>● All Stages — Goes where scanned</span>
                     <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999, color: '#0F172A' }}>{veh.label}</span>
                     <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999, color: '#0F172A' }}>🎨 {c.colour}</span>
                   </div>
