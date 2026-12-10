@@ -11,15 +11,15 @@ const STATUS_STYLE = {
   'On Leave': { bg: '#FEF3C7', text: '#92400E', dot: '#D97706', label: '● ON LEAVE' },
 }
 
-// ✅ FIX: .input / .btn-primary / .btn-grey did not exist — use shared style
-const INPUT_STYLE = { padding: 12, borderRadius: 10, border: '1px solid #E2E8F0', width: '100%', boxSizing: 'border-box', fontSize: 15, background: 'white' }
-
-// ✅ Only colors — no stage names
-const STAGE_COLORS = [
-  { bg: '#FEF08A', text: '#713F12' },
-  { bg: '#BFDBFE', text: '#1E3A8A' },
-  { bg: '#E9D5FF', text: '#581C87' },
-]
+// ✅ FIXED: inputs now visible on ALL screens — phone, tablet, desktop
+// Before: white text on white bg = invisible typing
+const INPUT_STYLE = {
+  padding: 12, borderRadius: 10, border: '1px solid #E2E8F0',
+  width: '100%', boxSizing: 'border-box', fontSize: 15,
+  background: 'white', color: '#0F172A',
+  WebkitTextFillColor: '#0F172A', WebkitAppearance: 'none', appearance: 'none',
+  outline: 'none',
+}
 
 export default function DriversTab({ drivers, cars, user, stages = [], onReload }) {
   const [showForm, setShowForm] = useState(false)
@@ -28,16 +28,6 @@ export default function DriversTab({ drivers, cars, user, stages = [], onReload 
   const [search, setSearch] = useState('')
   const [form, setForm] = useState({ full_name: '', phone_number: '', licence_number: '', status: 'Active' })
   const isAdmin = user?.role === 'admin'
-
-  // ✅ Stages ONLY from DB
-  function getStage(id) {
-    const idx = stages.findIndex(s => s.id === id)
-    if (idx >= 0) {
-      const c = STAGE_COLORS[idx % STAGE_COLORS.length]
-      return { label: stages[idx].name, bg: c.bg, text: c.text }
-    }
-    return { label: id || '—', bg: '#BBF7D0', text: '#14532D' }
-  }
 
   function startAdd() { setEditingDriver(null); setForm({ full_name: '', phone_number: '', licence_number: '', status: 'Active' }); setShowForm(true) }
   function startEdit(d) { setEditingDriver(d); setForm({ full_name: d.full_name, phone_number: d.phone_number, licence_number: d.licence_number || '', status: d.status || 'Active' }); setShowForm(true) }
@@ -72,7 +62,17 @@ export default function DriversTab({ drivers, cars, user, stages = [], onReload 
 
   return (
     <div style={{ padding: '16px 12px', maxWidth: 920, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
-      {/* TOP STATS - ✅ FIX: responsive */}
+      <style>{`
+        * { box-sizing: border-box; }
+        /* ✅ Forces visible text on ALL browsers / phones */
+        input, select, textarea { color: #0F172A !important; -webkit-text-fill-color: #0F172A !important; background: white !important; -webkit-appearance: none; appearance: none; }
+        input::placeholder { color: #94A3B8 !important; -webkit-text-fill-color: #94A3B8 !important; opacity: 1; }
+        select option { color: #0F172A; background: white; }
+        button { -webkit-appearance: none; appearance: none; }
+        input:focus, select:focus { border-color: #0F172A !important; box-shadow: 0 0 0 2px rgba(15,23,42,0.12); }
+      `}</style>
+
+      {/* TOP STATS */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
         <div style={{ background: '#0F172A', color: 'white', borderRadius: 18, padding: '16px', boxShadow: '0 8px 24px rgba(15,23,42,0.25)' }}>
           <div style={{ fontSize: 11, opacity: 0.7, letterSpacing: 1, fontWeight: 700 }}>TOTAL DRIVERS</div>
@@ -91,13 +91,13 @@ export default function DriversTab({ drivers, cars, user, stages = [], onReload 
         </div>
       </div>
 
-      {/* SEARCH + ADD - ✅ FIX: overlap */}
+      {/* SEARCH + ADD */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap', width: '100%', boxSizing: 'border-box' }}>
         <div style={{ flex: '1 1 220px', minWidth: 0, position: 'relative' }}>
           <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', fontSize: 18 }}>🔍</span>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search driver, phone or plate..." style={{ width: '100%', boxSizing: 'border-box', padding: '14px 14px 14px 44px', borderRadius: 14, border: '1px solid #E2E8F0', background: 'white', fontSize: 15, outline: 'none', boxShadow: '0 2px 10px rgba(0,0,0,0.04)' }} />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search driver, phone or plate..." style={{ width: '100%', boxSizing: 'border-box', padding: '14px 14px 14px 44px', borderRadius: 14, border: '1px solid #E2E8F0', background: 'white', color: '#0F172A', WebkitTextFillColor: '#0F172A', fontSize: 15, outline: 'none', boxShadow: '0 2px 10px rgba(0,0,0,0.04)' }} />
         </div>
-        {isAdmin && <button onClick={startAdd} style={{ flex: '0 0 auto', padding: '14px 20px', background: '#FACC15', border: 'none', borderRadius: 14, fontWeight: 900, fontSize: 15, boxShadow: '0 4px 14px rgba(250,204,21,0.4)', whiteSpace: 'nowrap', cursor: 'pointer' }}>+ Add Driver</button>}
+        {isAdmin && <button onClick={startAdd} style={{ flex: '0 0 auto', padding: '14px 20px', background: '#FACC15', color: '#0F172A', WebkitTextFillColor: '#0F172A', border: 'none', borderRadius: 14, fontWeight: 900, fontSize: 15, boxShadow: '0 4px 14px rgba(250,204,21,0.4)', whiteSpace: 'nowrap', cursor: 'pointer' }}>+ Add Driver</button>}
       </div>
 
       {/* FILTER PILLS */}
@@ -108,18 +108,26 @@ export default function DriversTab({ drivers, cars, user, stages = [], onReload 
           { id: 'suspended', label: `Suspended • ${drivers.filter(d => d.status === 'Suspended').length}` },
           { id: 'unassigned', label: `No Car • ${unassigned}` },
         ].map(f => (
-          <button key={f.id} onClick={() => setFilter(f.id)} style={{ padding: '8px 16px', borderRadius: 999, border: 'none', fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap', background: filter === f.id ? '#0F172A' : 'white', color: filter === f.id ? 'white' : '#475569', boxShadow: '0 1px 6px rgba(0,0,0,0.06)' }}>{f.label}</button>
+          <button key={f.id} onClick={() => setFilter(f.id)} style={{ padding: '8px 16px', borderRadius: 999, border: 'none', fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap', background: filter === f.id ? '#0F172A' : 'white', color: filter === f.id ? 'white' : '#475569', WebkitTextFillColor: filter === f.id ? 'white' : '#475569', boxShadow: '0 1px 6px rgba(0,0,0,0.06)' }}>{f.label}</button>
         ))}
       </div>
 
       {showForm && isAdmin && (
-        <form onSubmit={handleSave} style={{ background: 'white', borderRadius: 18, padding: 18, marginBottom: 16, boxShadow: '0 4px 20px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', gap: 10, width: '100%', boxSizing: 'border-box' }}>
-          <b style={{ fontSize: 17 }}>{editingDriver ? `✏ Edit ${editingDriver.full_name}` : '➕ New Driver'}</b>
-          <input value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} placeholder="Full Name e.g. John Kamau" required style={INPUT_STYLE} />
-          <input value={form.phone_number} onChange={e => setForm({ ...form, phone_number: e.target.value })} placeholder="Phone e.g. 0722123456" required style={INPUT_STYLE} />
-          <input value={form.licence_number} onChange={e => setForm({ ...form, licence_number: e.target.value })} placeholder="Licence / ID Number" style={INPUT_STYLE} />
+        <form onSubmit={handleSave} style={{ background: 'white', borderRadius: 18, padding: 18, marginBottom: 16, boxShadow: '0 4px 20px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
+          <b style={{ fontSize: 17, color: '#0F172A' }}>{editingDriver ? `✏ Edit ${editingDriver.full_name}` : '➕ New Driver'}</b>
+          {/* ✅ All inputs now use same visible style, work on phone + desktop */}
+          <label style={{ fontSize: 12, fontWeight: 800, color: '#475569' }}>Full Name</label>
+          <input value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} placeholder="Full Name e.g. John Kamau" required style={INPUT_STYLE} autoComplete="name" />
+          <label style={{ fontSize: 12, fontWeight: 800, color: '#475569' }}>Phone</label>
+          <input value={form.phone_number} onChange={e => setForm({ ...form, phone_number: e.target.value })} placeholder="Phone e.g. 0722123456" required style={INPUT_STYLE} type="tel" inputMode="tel" autoComplete="tel" />
+          <label style={{ fontSize: 12, fontWeight: 800, color: '#475569' }}>Licence / ID Number</label>
+          <input value={form.licence_number} onChange={e => setForm({ ...form, licence_number: e.target.value })} placeholder="Licence / ID Number" style={INPUT_STYLE} inputMode="text" />
+          <label style={{ fontSize: 12, fontWeight: 800, color: '#475569' }}>Status</label>
           <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })} style={INPUT_STYLE}><option>Active</option><option>Suspended</option><option>On Leave</option></select>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button type="submit" style={{ flex: '1 1 140px', padding: 12, background: '#0F172A', color: 'white', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>{editingDriver ? 'Save Changes' : 'Save Driver'}</button><button type="button" onClick={() => setShowForm(false)} style={{ flex: '1 1 140px', padding: 12, background: '#E2E8F0', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>Cancel</button></div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="submit" style={{ flex: '1 1 140px', padding: 12, background: '#0F172A', color: 'white', WebkitTextFillColor: 'white', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>{editingDriver ? 'Save Changes' : 'Save Driver'}</button>
+            <button type="button" onClick={() => setShowForm(false)} style={{ flex: '1 1 140px', padding: 12, background: '#E2E8F0', color: '#0F172A', WebkitTextFillColor: '#0F172A', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>Cancel</button>
+          </div>
         </form>
       )}
 
@@ -131,7 +139,6 @@ export default function DriversTab({ drivers, cars, user, stages = [], onReload 
           const st = STATUS_STYLE[d.status] || STATUS_STYLE['Active']
           const bg = avatarColor(d.full_name)
           const isActive = d.status === 'Active'
-          const carStage = car ? getStage(car.home_stage) : null
           return (
             <div key={d.id} style={{ background: 'white', borderRadius: 20, overflow: 'hidden', boxShadow: '0 4px 18px rgba(15,23,42,0.07)', border: '1px solid #F1F5F9', opacity: d.status === 'Suspended' ? 0.75 : 1 }}>
               <div style={{ height: 4, background: isActive ? 'linear-gradient(90deg, #FACC15, #22C55E)' : d.status === 'Suspended' ? '#EF4444' : '#FACC15' }}></div>
@@ -147,15 +154,16 @@ export default function DriversTab({ drivers, cars, user, stages = [], onReload 
                   </div>
 
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
-                    <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999 }}>📞 {d.phone_number}</span>
-                    <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999 }}>{d.licence_number ? `🪪 ${d.licence_number}` : '🪪 No licence saved'}</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999, color: '#0F172A' }}>📞 {d.phone_number}</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999, color: '#0F172A' }}>{d.licence_number ? `🪪 ${d.licence_number}` : '🪪 No licence saved'}</span>
                   </div>
 
                   <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 10, background: car ? '#0F172A' : '#FFF7ED', borderRadius: 12, padding: '10px 12px', color: car ? 'white' : '#9A3412' }}>
                     <span style={{ fontSize: 22 }}>{car ? '🚐' : '⚠'}</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       {car ? (
-                        <><div style={{ fontWeight: 800, fontSize: 14 }}>{car.plate_number} • {car.vehicle_type}</div><div style={{ fontSize: 12, opacity: 0.7 }}>{car.colour} • {carStage ? carStage.label : ''}</div></>
+                        // ✅ REMOVED vehicle_type + home_stage — car has no fixed type/stage now
+                        <><div style={{ fontWeight: 800, fontSize: 14 }}>{car.plate_number}</div><div style={{ fontSize: 12, opacity: 0.7 }}>{car.colour} • All Stages — Goes where scanned</div></>
                       ) : (
                         <><div style={{ fontWeight: 800, fontSize: 14 }}>No Car Assigned</div><div style={{ fontSize: 12, opacity: 0.8 }}>Go to Cars → Edit → assign this driver</div></>
                       )}
@@ -166,8 +174,8 @@ export default function DriversTab({ drivers, cars, user, stages = [], onReload 
 
                 {isAdmin && (
                   <div style={{ display: 'flex', flexDirection: 'row', gap: 8, flexShrink: 0, width: '100%' }}>
-                    <button onClick={() => startEdit(d)} style={{ flex: 1, padding: '10px 16px', background: '#0F172A', color: 'white', border: 'none', borderRadius: 11, fontWeight: 800, fontSize: 13, boxShadow: '0 4px 12px rgba(15,23,42,0.2)', cursor: 'pointer' }}>✏ Edit</button>
-                    <button onClick={() => handleDelete(d)} style={{ flex: 1, padding: '10px 16px', background: '#FFF1F2', color: '#BE123C', border: 'none', borderRadius: 11, fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>Delete</button>
+                    <button onClick={() => startEdit(d)} style={{ flex: 1, padding: '10px 16px', background: '#0F172A', color: 'white', WebkitTextFillColor: 'white', border: 'none', borderRadius: 11, fontWeight: 800, fontSize: 13, boxShadow: '0 4px 12px rgba(15,23,42,0.2)', cursor: 'pointer' }}>✏ Edit</button>
+                    <button onClick={() => handleDelete(d)} style={{ flex: 1, padding: '10px 16px', background: '#FFF1F2', color: '#BE123C', WebkitTextFillColor: '#BE123C', border: 'none', borderRadius: 11, fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>Delete</button>
                   </div>
                 )}
               </div>
