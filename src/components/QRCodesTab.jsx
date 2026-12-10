@@ -105,7 +105,8 @@ export default function QRCodesTab({ cars = [] }) {
             )}
             {/* Plate — BIG, readable */}
             <div className="sticker-plate" style={{ fontSize: 20, fontWeight: 900, color: '#0F172A', letterSpacing: 1, wordBreak: 'break-word' }}>{car.plate_number}</div>
-            <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>{car.vehicle_type || '8-seater'} • {car.driver_name || car.drivers?.full_name || 'Driver'}</div>
+            {/* ✅ REMOVED vehicle_type — only driver name now */}
+            <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>{car.driver_name || car.drivers?.full_name || 'Driver'}</div>
             <div style={{ fontSize: 10, color: '#94A3B8', marginTop: 8, lineHeight: 1.4 }}>Scan to add to queue<br />Stick INSIDE windscreen</div>
             {/* Download — hidden when printing */}
             <button onClick={() => downloadOne(car)} className="no-print" style={{ marginTop: 10, padding: '8px 14px', background: '#F1F5F9', border: '1px solid #E2E8F0', borderRadius: 999, fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>⬇ Download PNG</button>
