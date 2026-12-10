@@ -211,73 +211,71 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
   const filteredCars = cars.filter(c => c.plate_number.replace(/\s/g, '').toLowerCase().includes(search.replace(/\s/g, '').toLowerCase()))
 
   return (
-    <div style={{ padding: '12px 10px', width: '100%', boxSizing: 'border-box', maxWidth: 920, margin: '0 auto' }}>
+    <div style={{ padding: '10px', width: '100%', boxSizing: 'border-box', maxWidth: 920, margin: '0 auto' }}>
       <style>{`
         * { box-sizing: border-box; }
-        .queue-btn { min-width: 0; flex: 1 1 70px; whiteSpace: nowrap; color: #0F172A; -webkit-text-fill-color: #0F172A; }
+        .queue-btn { min-width: 0; flex: 1 1 70px; white-space: nowrap; color: #0F172A; -webkit-text-fill-color: #0F172A; }
         .queue-btn-green { color: white !important; -webkit-text-fill-color: white !important; }
-        /* ✅ FIX: Force all buttons to show text on iPhone */
         button { -webkit-appearance: none; appearance: none; }
         button:disabled { opacity: 0.6; }
         @media (max-width: 480px) {
           .queue-btn { flex: 1 1 45%; font-size: 12px !important; padding: 10px 6px !important; }
-          .queue-top { flex-direction: column !important; align-items: flex-start !important; gap: 4px !important; }
         }
       `}</style>
 
-      {!navigator.onLine && <div style={{ background: '#FEF3C7', border: '1px solid #FDE68A', padding: '8px 12px', borderRadius: 10, marginBottom: 12, fontSize: 13, fontWeight: 700, color: '#92400E', textAlign: 'center', width: '100%', boxSizing: 'border-box' }}>⚠️ OFFLINE — Changes saved on this phone, will sync when internet returns</div>}
+      {!navigator.onLine && <div style={{ background: '#FEF3C7', border: '1px solid #FDE68A', padding: '7px 10px', borderRadius: 8, marginBottom: 8, fontSize: 12, fontWeight: 700, color: '#92400E', textAlign: 'center', width: '100%', boxSizing: 'border-box' }}>⚠️ OFFLINE — Changes saved on this phone, will sync when internet returns</div>}
 
-      <div className="queue-top" style={{ background: user ? '#DCFCE7' : '#FEE2E2', padding: 10, borderRadius: 10, marginBottom: 12, fontSize: 13, display: 'flex', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', alignItems: 'center', width: '100%', boxSizing: 'border-box' }}>
-        <span style={{ wordBreak: 'break-word', flex: '1 1 200px', color: '#0F172A' }}>{user ? `✅ Logged in as: ${user.name} • ${isAdmin ? 'Admin - ALL stages' : 'Marshal - ' + user.stage + ' only'}` : '❌ Not logged in'}</span>
-        <span style={{ whiteSpace: 'nowrap', fontWeight: 700, color: '#0F172A' }}>{isMyStage ? '✏ Can Edit' : '👁 View Only'}</span>
+      {/* ✅ FIXED: 1 short line, no column, no repeat, no big padding */}
+      <div style={{ background: user ? '#DCFCE7' : '#FEE2E2', padding: '7px 10px', borderRadius: 8, marginBottom: 8, fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, width: '100%', boxSizing: 'border-box' }}>
+        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#0F172A', fontWeight: 700, flex: '1 1 auto', minWidth: 0 }}>{user ? `✅ ${user.name}` : '❌ Not logged in'}</span>
+        <span style={{ whiteSpace: 'nowrap', fontWeight: 800, color: '#0F172A', flexShrink: 0 }}>{isMyStage ? '✏ Can Edit' : '👁 View Only'}</span>
       </div>
 
-      <div style={{ background: '#FEF3C7', padding: 12, borderRadius: 10, marginBottom: 12, fontSize: 13, lineHeight: 1.5, width: '100%', boxSizing: 'border-box', color: '#0F172A' }}><b>SMS is AUTOMATIC - Marshal does nothing.</b> System sends SMS at #4, #3, #2, #1 by itself. - Jummotta SACCO</div>
+      <div style={{ background: '#FEF3C7', padding: '8px 10px', borderRadius: 8, marginBottom: 8, fontSize: 12, lineHeight: 1.4, width: '100%', boxSizing: 'border-box', color: '#0F172A' }}><b>SMS is AUTOMATIC - Marshal does nothing.</b> System sends SMS at #4, #3, #2, #1 by itself. - Jummotta SACCO</div>
 
-      <div style={{ background: 'white', padding: 14, borderRadius: 12, marginBottom: 12, width: '100%', boxSizing: 'border-box' }}>
-        <b style={{ color: '#0F172A' }}>Option 1: Scan QR on Car</b>
+      <div style={{ background: 'white', padding: 12, borderRadius: 12, marginBottom: 10, width: '100%', boxSizing: 'border-box' }}>
+        <b style={{ color: '#0F172A', fontSize: 14 }}>Option 1: Scan QR on Car</b>
         <div style={{ display: 'flex', gap: 8, marginTop: 8, width: '100%' }}>
-          <button onClick={() => { if (!canAct()) return; setShowScanner(!showScanner) }} disabled={!isMyStage} style={{ flex: 1, minWidth: 0, padding: 14, background: isMyStage ? '#0F172A' : '#CBD5E1', color: 'white', WebkitTextFillColor: 'white', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 16, whiteSpace: 'nowrap' }}>
+          <button onClick={() => { if (!canAct()) return; setShowScanner(!showScanner) }} disabled={!isMyStage} style={{ flex: 1, minWidth: 0, padding: 13, background: isMyStage ? '#0F172A' : '#CBD5E1', color: 'white', WebkitTextFillColor: 'white', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 8, fontWeight: 'bold', fontSize: 15, whiteSpace: 'nowrap' }}>
             {showScanner ? 'Close Camera ✕' : '📷 SCAN QR ON CAR'}
           </button>
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 8, width: '100%' }}>
-          <input value={qrCode} onChange={e => setQrCode(e.target.value)} placeholder="Or type QR manually" style={{ flex: '1 1 auto', minWidth: 0, padding: 12, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 14, boxSizing: 'border-box', color: '#0F172A' }} />
-          <button onClick={addByQR} disabled={!isMyStage || adding} style={{ flex: '0 0 auto', padding: '12px 16px', background: '#FACC15', color: '#0F172A', WebkitTextFillColor: '#0F172A', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 8, fontWeight: 'bold', whiteSpace: 'nowrap' }}>{adding ? 'Adding...' : 'Add'}</button>
+          <input value={qrCode} onChange={e => setQrCode(e.target.value)} placeholder="Or type QR manually" style={{ flex: '1 1 auto', minWidth: 0, padding: 11, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 14, boxSizing: 'border-box', color: '#0F172A' }} />
+          <button onClick={addByQR} disabled={!isMyStage || adding} style={{ flex: '0 0 auto', padding: '11px 14px', background: '#FACC15', color: '#0F172A', WebkitTextFillColor: '#0F172A', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 8, fontWeight: 'bold', whiteSpace: 'nowrap' }}>{adding ? 'Adding...' : 'Add'}</button>
         </div>
       </div>
 
       {showScanner && isMyStage && <QRScanner onScan={(text) => { setQrCode(text); setShowScanner(false); addToQueue(text) }} onClose={() => setShowScanner(false)} />}
 
-      <div style={{ background: 'white', padding: 14, borderRadius: 12, marginBottom: 12, width: '100%', boxSizing: 'border-box' }}>
-        <b style={{ color: '#0F172A' }}>Option 2: Search Plate</b>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search Plate... e.g. KDJ 123A" style={{ width: '100%', padding: 12, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 16, marginTop: 8, boxSizing: 'border-box', color: '#0F172A' }} />
+      <div style={{ background: 'white', padding: 12, borderRadius: 12, marginBottom: 10, width: '100%', boxSizing: 'border-box' }}>
+        <b style={{ color: '#0F172A', fontSize: 14 }}>Option 2: Search Plate</b>
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search Plate... e.g. KDJ 123A" style={{ width: '100%', padding: 11, borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 15, marginTop: 8, boxSizing: 'border-box', color: '#0F172A' }} />
         {search && filteredCars.map(car => (
-          <div key={car.id} onClick={() => addToQueue(car)} style={{ padding: 12, borderBottom: '1px solid #E2E8F0', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div key={car.id} onClick={() => addToQueue(car)} style={{ padding: 11, borderBottom: '1px solid #E2E8F0', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ wordBreak: 'break-word', flex: '1 1 180px', color: '#0F172A' }}><b>{car.plate_number}</b> - {car.vehicle_type} - {car.drivers?.full_name || 'No Driver'}</span><span style={{ color: '#059669', fontWeight: 'bold', whiteSpace: 'nowrap' }}>+ Add → #{waitingQueue.length + 1}</span>
           </div>
         ))}
       </div>
 
       {nextToLoad && (
-        <div style={{ background: '#22C55E', color: 'white', padding: 16, borderRadius: 12, marginBottom: 12, width: '100%', boxSizing: 'border-box' }}>
+        <div style={{ background: '#22C55E', color: 'white', padding: 14, borderRadius: 12, marginBottom: 10, width: '100%', boxSizing: 'border-box' }}>
           <div style={{ fontSize: 12, lineHeight: 1.4, color: 'white' }}>NEXT TO LOAD - {currentStage?.name} {holdCount > 0 ? `• ${holdCount} on Hold (skipped)` : ''}</div>
           <div style={{ fontSize: 'clamp(18px, 5.5vw, 22px)', fontWeight: 'bold', wordBreak: 'break-word', lineHeight: 1.3, marginTop: 4, color: 'white' }}>#{waitingQueue.indexOf(nextToLoad) + 1} {nextToLoad.cars?.plate_number} - {nextToLoad.drivers?.full_name}</div>
           <div style={{ fontSize: 13, marginTop: 2, color: 'white' }}>Waiting {waitingTime(nextToLoad.arrival_time)} | {nextToLoad.cars?.vehicle_type}</div>
-          {/* ✅ FIXED: LOAD NOW — explicit black text on white, not white-on-white */}
           <button onClick={() => loadCar(nextToLoad)} disabled={!isMyStage} style={{ marginTop: 10, padding: '14px 20px', background: '#FFFFFF', color: '#0F172A', WebkitTextFillColor: '#0F172A', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 8, fontWeight: 900, fontSize: 16, width: '100%', boxSizing: 'border-box', cursor: 'pointer' }}>LOAD NOW →</button>
         </div>
       )}
       {!nextToLoad && waitingQueue.length > 0 && (
-        <div style={{ background: '#FEF3C7', padding: 16, borderRadius: 12, marginBottom: 12, textAlign: 'center', fontWeight: 'bold', width: '100%', boxSizing: 'border-box', color: '#92400E' }}>⏸ All cars On Hold — waiting for drivers to come back. No car to load now.</div>
+        <div style={{ background: '#FEF3C7', padding: 14, borderRadius: 12, marginBottom: 10, textAlign: 'center', fontWeight: 'bold', width: '100%', boxSizing: 'border-box', color: '#92400E' }}>⏸ All cars On Hold — waiting for drivers to come back. No car to load now.</div>
       )}
 
-      <h3 style={{ fontSize: 'clamp(16px, 4.5vw, 19px)', wordBreak: 'break-word', color: '#0F172A' }}>Waiting Queue - {currentStage?.name} ({waitingQueue.length}) {holdCount > 0 && <span style={{ fontSize: 13, color: '#D97706' }}>• {holdCount} On Hold</span>}</h3>
-      {waitingQueue.length === 0 && <div style={{ background: 'white', padding: 20, borderRadius: 12, textAlign: 'center', width: '100%', boxSizing: 'border-box', color: '#0F172A' }}>No cars waiting - Stage is clear ✅</div>}
+      <h3 style={{ fontSize: 'clamp(16px, 4.5vw, 19px)', wordBreak: 'break-word', color: '#0F172A', margin: '10px 0 8px' }}>Waiting Queue - {currentStage?.name} ({waitingQueue.length}) {holdCount > 0 && <span style={{ fontSize: 13, color: '#D97706' }}>• {holdCount} On Hold</span>}</h3>
+      {waitingQueue.length === 0 && <div style={{ background: 'white', padding: 18, borderRadius: 12, textAlign: 'center', width: '100%', boxSizing: 'border-box', color: '#0F172A' }}>No cars waiting - Stage is clear ✅</div>}
       {waitingQueue.map((q, i) => {
         const isHeld = q.status === 'On Hold'
         return (
-          <div key={q.id} style={{ background: isHeld ? '#FFFBEB' : 'white', padding: 14, borderRadius: 12, marginBottom: 10, border: isHeld ? '2px dashed #F59E0B' : (i < 4 ? '3px solid #FACC15' : '1px solid #E2E8F0'), opacity: isHeld ? 0.85 : 1, width: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
+          <div key={q.id} style={{ background: isHeld ? '#FFFBEB' : 'white', padding: 12, borderRadius: 12, marginBottom: 8, border: isHeld ? '2px dashed #F59E0B' : (i < 4 ? '3px solid #FACC15' : '1px solid #E2E8F0'), opacity: isHeld ? 0.85 : 1, width: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 'clamp(17px, 5vw, 20px)', fontWeight: 'bold', wordBreak: 'break-word', flex: '1 1 140px', lineHeight: 1.3, color: '#0F172A' }}>#{i + 1} {q.cars?.plate_number} {q._offline ? <span style={{ fontSize: 11, background: '#FEF3C7', padding: '2px 6px', borderRadius: 999, whiteSpace: 'nowrap', color: '#92400E' }}>⚠️ OFFLINE</span> : ''}</span>
               {isHeld
@@ -294,7 +292,6 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
               {isHeld
                 ? <button className="queue-btn queue-btn-green" onClick={() => unholdCar(q)} disabled={!isMyStage} style={{ padding: '10px 8px', background: '#22C55E', color: 'white', WebkitTextFillColor: 'white', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>✅ Resume</button>
                 : <button className="queue-btn" onClick={() => holdCar(q)} disabled={!isMyStage} style={{ padding: '10px 8px', background: '#FEF3C7', color: '#0F172A', WebkitTextFillColor: '#0F172A', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>⏸ Hold</button>}
-              {/* ✅ FIXED: Small Load Now — white text on green, explicit */}
               <button className="queue-btn" onClick={() => loadCar(q)} disabled={!isMyStage || isHeld} style={{ padding: '10px 8px', background: isHeld ? '#E2E8F0' : '#22C55E', color: isHeld ? '#64748B' : 'white', WebkitTextFillColor: isHeld ? '#64748B' : 'white', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>{isHeld ? '⏸ Skipped' : 'Load Now'}</button>
               <button className="queue-btn" onClick={() => removeCar(q)} disabled={!isMyStage} style={{ padding: '10px 8px', background: '#FEE2E2', color: '#991B1B', WebkitTextFillColor: '#991B1B', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 6, fontWeight: 'bold' }}>Remove</button>
             </div>
@@ -303,7 +300,7 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
         )
       })}
 
-      {loadedToday.length > 0 && <div style={{ marginTop: 20, width: '100%', boxSizing: 'border-box' }}><h3 style={{ color: '#0F172A' }}>Loaded Today - Will Clear</h3>{loadedToday.map(l => (
+      {loadedToday.length > 0 && <div style={{ marginTop: 16, width: '100%', boxSizing: 'border-box' }}><h3 style={{ color: '#0F172A' }}>Loaded Today - Will Clear</h3>{loadedToday.map(l => (
         <div key={l.id} style={{ background: '#F8FAFC', padding: 10, borderRadius: 8, marginBottom: 6, fontSize: 13, wordBreak: 'break-word', color: '#0F172A' }}>✅ {l.cars?.plate_number} - {l.drivers?.full_name} - Loaded {new Date(l.loaded_at).toLocaleTimeString()}</div>
       ))}</div>}
     </div>
