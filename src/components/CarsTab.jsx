@@ -8,25 +8,51 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
   const [editingCar, setEditingCar] = useState(null)
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
-  // ✅ Only what you need: Plate, Colour, Driver, Status
   const [form, setForm] = useState({ plate_number: '', colour: 'White', assigned_driver_id: '', status: 'Active' })
   const isAdmin = user?.role === 'admin'
 
   function startAdd() { setEditingCar(null); setForm({ plate_number: '', colour: 'White', assigned_driver_id: '', status: 'Active' }); setShowForm(true) }
   function startEdit(c) { setEditingCar(c); setForm({ plate_number: c.plate_number, colour: c.colour || 'White', assigned_driver_id: c.assigned_driver_id || '', status: c.status || 'Active' }); setShowForm(true) }
 
+  // ✅ Check if driver already has another car
+  function findDriverOtherCar(driverId) {
+    if (!driverId) return null
+    return cars.find(c =>
+      c.assigned_driver_id === driverId &&
+      c.id !== editingCar?.id // ignore the car we are editing now
+    ) || null
+  }
+
   async function handleSave(e) {
     e.preventDefault()
     let plate = form.plate_number.toUpperCase().replace(/\s/g, '')
-    // ✅ NO capacity, NO vehicle_type, NO home_stage sent
+    const driverName = drivers.find(d => d.id === form.assigned_driver_id)?.full_name || 'This driver'
+
+    // ✅ APPROPRIATE MESSAGE: Driver already has another car
+    const otherCar = findDriverOtherCar(form.assigned_driver_id)
+    if (otherCar) {
+      const move = confirm(
+        `⚠️ ${driverName} already drives ${otherCar.plate_number}.\n\n` +
+        `A driver can only drive ONE car at a time.\n\n` +
+        `Do you want to MOVE ${driverName} from ${otherCar.plate_number} to ${plate}?\n\n` +
+        `• OK = Move him ( ${otherCar.plate_number} will become No Driver )\n` +
+        `• Cancel = Keep him on ${otherCar.plate_number}, pick another driver`
+      )
+      if (!move) return // user cancelled — stay on form, pick another driver
+
+      // Move driver: free the old car first
+      const { error: freeErr } = await supabase.from('cars').update({ assigned_driver_id: null }).eq('id', otherCar.id)
+      if (freeErr) return alert(freeErr.message)
+    }
+
     if (editingCar) {
       const { error } = await supabase.from('cars').update({ plate_number: plate, colour: form.colour, assigned_driver_id: form.assigned_driver_id || null, status: form.status }).eq('id', editingCar.id)
       if (error) return alert(error.message)
-      alert(`${plate} updated ✅`)
+      alert(otherCar ? `${driverName} moved from ${otherCar.plate_number} to ${plate} ✅` : `${plate} updated ✅`)
     } else {
       const { error } = await supabase.from('cars').insert({ plate_number: plate, owner_name: 'Jummotta', colour: form.colour, assigned_driver_id: form.assigned_driver_id || null, status: form.status })
       if (error) return alert(error.message)
-      alert(`${plate} added ✅ — Can queue at any stage`)
+      alert(otherCar ? `${driverName} moved from ${otherCar.plate_number} to ${plate} ✅` : `${plate} added ✅ — Can queue at any stage`)
     }
     setShowForm(false); setEditingCar(null); onReload()
   }
@@ -42,6 +68,8 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
 
   const active = cars.filter(c => c.status === 'Active').length
   const noDriver = cars.filter(c => !c.drivers?.full_name).length
+  // ✅ Live warning while you are still in the form — before you press Save
+  const liveConflict = findDriverOtherCar(form.assigned_driver_id)
 
   return (
     <div style={{ padding: '16px 12px', maxWidth: 920, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
@@ -97,8 +125,19 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
           <input value={form.colour} onChange={e => setForm({ ...form, colour: e.target.value })} placeholder="Colour" style={INPUT_STYLE} />
           <select value={form.assigned_driver_id} onChange={e => setForm({ ...form, assigned_driver_id: e.target.value })} style={INPUT_STYLE}>
             <option value="">No Driver</option>
-            {drivers.map(d => <option key={d.id} value={d.id}>{d.full_name}</option>)}
+            {drivers.map(d => {
+              const busyCar = cars.find(c => c.assigned_driver_id === d.id && c.id !== editingCar?.id)
+              return <option key={d.id} value={d.id}>{d.full_name}{busyCar ? ` — ⚠️ Already on ${busyCar.plate_number}` : ''}</option>
+            })}
           </select>
+
+          {/* ✅ LIVE WARNING — shows immediately when you pick a busy driver */}
+          {liveConflict && (
+            <div style={{ background: '#FEE2E2', border: '1px solid #FECACA', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#7F1D1D', lineHeight: 1.5 }}>
+              ⚠️ <b>{drivers.find(d => d.id === form.assigned_driver_id)?.full_name} already drives {liveConflict.plate_number}.</b><br />
+              If you Save, he will be MOVED to this car and {liveConflict.plate_number} will become No Driver.
+            </div>
+          )}
 
           <div style={{ background: '#DCFCE7', border: '1px solid #BBF7D0', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#0F172A' }}>
             📍 <b>No fixed stage.</b> Car will queue at whichever stage marshal scans it today. No Edit needed when it moves stage.
