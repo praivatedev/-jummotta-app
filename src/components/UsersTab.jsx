@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../utils/supabaseClient'
 
-const INPUT_STYLE = { padding: 12, borderRadius: 10, border: '1px solid #E2E8F0', width: '100%', boxSizing: 'border-box', fontSize: 15, background: 'white' }
+// ✅ FIX: Force dark text in ALL inputs — stops white-on-white while editing on phone
+const INPUT_STYLE = { padding: 12, borderRadius: 10, border: '1px solid #E2E8F0', width: '100%', boxSizing: 'border-box', fontSize: 15, background: 'white', color: '#0F172A', WebkitTextFillColor: '#0F172A', WebkitAppearance: 'none', appearance: 'none', outline: 'none' }
 
 const STAGE_COLORS = [
   { bg: '#FEF08A', text: '#713F12' },
@@ -19,7 +20,6 @@ export default function UsersTab({ user, stages = [], onReload }) {
   const [editing, setEditing] = useState(null)
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
-  // ✅ No hardcoded PINs / phones — all from DB
   const [form, setForm] = useState({ name: '', role: 'marshal', stage_id: stages[0]?.id || '', pin: '', phone: '', password: '' })
 
   async function loadUsers() {
@@ -31,14 +31,12 @@ export default function UsersTab({ user, stages = [], onReload }) {
 
   useEffect(() => { loadUsers() }, [])
 
-  // ✅ If stages load after UsersTab mounts, set default stage
   useEffect(() => {
     if (stages.length && !form.stage_id && !editing) {
       setForm(f => ({ ...f, stage_id: stages[0].id }))
     }
   }, [stages])
 
-  // ✅ Stages ONLY from DB
   function getStage(id) {
     const idx = stages.findIndex(s => s.id === id)
     if (idx >= 0) {
@@ -113,7 +111,16 @@ export default function UsersTab({ user, stages = [], onReload }) {
 
   return (
     <div style={{ padding: '16px 12px', maxWidth: 920, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
-      {/* TOP STATS — same as Cars / Drivers */}
+      <style>{`
+        * { box-sizing: border-box; }
+        /* ✅ FIX: iPhone forces input text white — override everywhere */
+        input, select, textarea { color: #0F172A !important; -webkit-text-fill-color: #0F172A !important; background: white !important; -webkit-appearance: none; appearance: none; }
+        input::placeholder { color: #94A3B8 !important; -webkit-text-fill-color: #94A3B8 !important; opacity: 1; }
+        select option { color: #0F172A; background: white; }
+        button { -webkit-appearance: none; appearance: none; }
+      `}</style>
+
+      {/* TOP STATS */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
         <div style={{ background: '#0F172A', color: 'white', borderRadius: 18, padding: '16px', boxShadow: '0 8px 24px rgba(15,23,42,0.25)' }}>
           <div style={{ fontSize: 11, opacity: 0.7, letterSpacing: 1, fontWeight: 700 }}>TOTAL USERS</div>
@@ -132,13 +139,13 @@ export default function UsersTab({ user, stages = [], onReload }) {
         </div>
       </div>
 
-      {/* SEARCH + ADD — ✅ FIX: no overlap */}
+      {/* SEARCH + ADD */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap', width: '100%', boxSizing: 'border-box' }}>
         <div style={{ flex: '1 1 220px', minWidth: 0, position: 'relative' }}>
           <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', fontSize: 18 }}>🔍</span>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, phone or PIN..." style={{ width: '100%', boxSizing: 'border-box', padding: '14px 14px 14px 44px', borderRadius: 14, border: '1px solid #E2E8F0', background: 'white', fontSize: 15, outline: 'none', boxShadow: '0 2px 10px rgba(0,0,0,0.04)' }} />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, phone or PIN..." style={{ width: '100%', boxSizing: 'border-box', padding: '14px 14px 14px 44px', borderRadius: 14, border: '1px solid #E2E8F0', background: 'white', color: '#0F172A', WebkitTextFillColor: '#0F172A', fontSize: 15, outline: 'none', boxShadow: '0 2px 10px rgba(0,0,0,0.04)' }} />
         </div>
-        <button onClick={startAdd} style={{ flex: '0 0 auto', padding: '14px 20px', background: '#FACC15', border: 'none', borderRadius: 14, fontWeight: 900, fontSize: 15, boxShadow: '0 4px 14px rgba(250,204,21,0.4)', whiteSpace: 'nowrap', cursor: 'pointer' }}>+ Add User</button>
+        <button onClick={startAdd} style={{ flex: '0 0 auto', padding: '14px 20px', background: '#FACC15', color: '#0F172A', WebkitTextFillColor: '#0F172A', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 14, fontWeight: 900, fontSize: 15, boxShadow: '0 4px 14px rgba(250,204,21,0.4)', whiteSpace: 'nowrap', cursor: 'pointer' }}>+ Add User</button>
       </div>
 
       {/* FILTER PILLS */}
@@ -148,13 +155,14 @@ export default function UsersTab({ user, stages = [], onReload }) {
           { id: 'marshal', label: `Marshals • ${marshals}` },
           { id: 'admin', label: `Admins • ${admins}` },
         ].map(f => (
-          <button key={f.id} onClick={() => setFilter(f.id)} style={{ padding: '8px 16px', borderRadius: 999, border: 'none', fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap', background: filter === f.id ? '#0F172A' : 'white', color: filter === f.id ? 'white' : '#475569', boxShadow: '0 1px 6px rgba(0,0,0,0.06)' }}>{f.label}</button>
+          <button key={f.id} onClick={() => setFilter(f.id)} style={{ padding: '8px 16px', borderRadius: 999, border: 'none', fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap', background: filter === f.id ? '#0F172A' : 'white', color: filter === f.id ? 'white' : '#475569', WebkitTextFillColor: filter === f.id ? 'white' : '#475569', WebkitAppearance: 'none', appearance: 'none' }}>{f.label}</button>
         ))}
       </div>
 
       {showForm && (
         <form onSubmit={handleSave} style={{ background: 'white', borderRadius: 18, padding: 18, marginBottom: 16, boxShadow: '0 4px 20px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', gap: 10, width: '100%', boxSizing: 'border-box' }}>
-          <b style={{ fontSize: 17 }}>{editing ? `✏ Edit ${editing.name}` : '➕ New User'}</b>
+          <b style={{ fontSize: 17, color: '#0F172A' }}>{editing ? `✏ Edit ${editing.name}` : '➕ New User'}</b>
+          {/* ✅ All inputs now show text while editing on phone */}
           <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Full Name — e.g. Juja - Mungetho Marshal" required style={INPUT_STYLE} />
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} style={{ ...INPUT_STYLE, flex: '1 1 140px' }}>
@@ -176,7 +184,10 @@ export default function UsersTab({ user, stages = [], onReload }) {
             </div>
           )}
           <div style={{ fontSize: 12, color: '#64748B' }}>{form.role === 'marshal' ? 'Marshal will login with PIN only. Stage comes from DB.' : 'Admin can manage ALL stages. Login with Phone + Password.'}</div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button type="submit" style={{ flex: '1 1 140px', padding: 12, background: '#0F172A', color: 'white', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>{editing ? 'Save Changes' : 'Add User'}</button><button type="button" onClick={() => setShowForm(false)} style={{ flex: '1 1 140px', padding: 12, background: '#E2E8F0', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>Cancel</button></div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="submit" style={{ flex: '1 1 140px', padding: 12, background: '#0F172A', color: 'white', WebkitTextFillColor: 'white', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>{editing ? 'Save Changes' : 'Add User'}</button>
+            <button type="button" onClick={() => setShowForm(false)} style={{ flex: '1 1 140px', padding: 12, background: '#E2E8F0', color: '#0F172A', WebkitTextFillColor: '#0F172A', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>Cancel</button>
+          </div>
         </form>
       )}
 
@@ -203,14 +214,14 @@ export default function UsersTab({ user, stages = [], onReload }) {
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
                     {isAdminUser ? (
                       <>
-                        <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999 }}>📞 {u.phone}</span>
-                        <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999 }}>🔑 Password: {u.password}</span>
+                        <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999, color: '#0F172A' }}>📞 {u.phone}</span>
+                        <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999, color: '#0F172A' }}>🔑 Password: {u.password}</span>
                         <span style={{ fontSize: 12, fontWeight: 700, background: '#EDE9FE', color: '#4C1D95', padding: '5px 10px', borderRadius: 999 }}>All Stages</span>
                       </>
                     ) : (
                       <>
                         <span style={{ fontSize: 12, fontWeight: 700, background: st.bg, color: st.text, padding: '5px 10px', borderRadius: 999 }}>● {st.label}</span>
-                        <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999 }}>🔑 PIN: {u.pin}</span>
+                        <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999, color: '#0F172A' }}>🔑 PIN: {u.pin}</span>
                       </>
                     )}
                   </div>
@@ -219,8 +230,8 @@ export default function UsersTab({ user, stages = [], onReload }) {
                   </div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'row', gap: 8, flexShrink: 0, width: '100%' }}>
-                  <button onClick={() => startEdit(u)} style={{ flex: 1, padding: '10px 16px', background: '#0F172A', color: 'white', border: 'none', borderRadius: 11, fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>✏ Edit</button>
-                  <button onClick={() => handleDelete(u)} style={{ flex: 1, padding: '10px 16px', background: '#FFF1F2', color: '#BE123C', border: 'none', borderRadius: 11, fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>Delete</button>
+                  <button onClick={() => startEdit(u)} style={{ flex: 1, padding: '10px 16px', background: '#0F172A', color: 'white', WebkitTextFillColor: 'white', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 11, fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>✏ Edit</button>
+                  <button onClick={() => handleDelete(u)} style={{ flex: 1, padding: '10px 16px', background: '#FFF1F2', color: '#BE123C', WebkitTextFillColor: '#BE123C', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 11, fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>Delete</button>
                 </div>
               </div>
             </div>
