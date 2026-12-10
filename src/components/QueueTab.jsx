@@ -210,6 +210,10 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
 
   const filteredCars = cars.filter(c => c.plate_number.replace(/\s/g, '').toLowerCase().includes(search.replace(/\s/g, '').toLowerCase()))
 
+  // ✅ For the banner: clean name + initials
+  const displayName = user?.name || 'Not logged in'
+  const initials = displayName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
+
   return (
     <div style={{ padding: '10px', width: '100%', boxSizing: 'border-box', maxWidth: 920, margin: '0 auto' }}>
       <style>{`
@@ -220,15 +224,31 @@ export default function QueueTab({ queue, loadedToday, cars, stage, currentStage
         button:disabled { opacity: 0.6; }
         @media (max-width: 480px) {
           .queue-btn { flex: 1 1 45%; font-size: 12px !important; padding: 10px 6px !important; }
+          .queue-status-sub { display: none !important; }
         }
       `}</style>
 
       {!navigator.onLine && <div style={{ background: '#FEF3C7', border: '1px solid #FDE68A', padding: '7px 10px', borderRadius: 8, marginBottom: 8, fontSize: 12, fontWeight: 700, color: '#92400E', textAlign: 'center', width: '100%', boxSizing: 'border-box' }}>⚠️ OFFLINE — Changes saved on this phone, will sync when internet returns</div>}
 
-      {/* ✅ FIXED: 1 short line, no column, no repeat, no big padding */}
-      <div style={{ background: user ? '#DCFCE7' : '#FEE2E2', padding: '7px 10px', borderRadius: 8, marginBottom: 8, fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, width: '100%', boxSizing: 'border-box' }}>
-        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#0F172A', fontWeight: 700, flex: '1 1 auto', minWidth: 0 }}>{user ? `✅ ${user.name}` : '❌ Not logged in'}</span>
-        <span style={{ whiteSpace: 'nowrap', fontWeight: 800, color: '#0F172A', flexShrink: 0 }}>{isMyStage ? '✏ Can Edit' : '👁 View Only'}</span>
+      {/* ✅ MUCH BETTER: Premium status pill — avatar + name + stage + Can Edit, 1 row, no repeat */}
+      <div style={{ background: '#0F172A', borderRadius: 14, padding: '8px 8px 8px 10px', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8, width: '100%', boxSizing: 'border-box', boxShadow: '0 6px 16px rgba(15,23,42,0.20)' }}>
+        {/* Avatar */}
+        <div style={{ width: 34, height: 34, borderRadius: '50%', background: isAdmin ? '#FACC15' : '#22C55E', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 13, color: '#0F172A', flexShrink: 0, position: 'relative' }}>
+          {initials}
+          <span style={{ position: 'absolute', bottom: 0, right: 0, width: 10, height: 10, borderRadius: '50%', background: '#22C55E', border: '2px solid #0F172A' }}></span>
+        </div>
+        {/* Name + Stage */}
+        <div style={{ flex: '1 1 auto', minWidth: 0, lineHeight: 1.25 }}>
+          <div style={{ color: 'white', fontWeight: 800, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName}</div>
+          <div style={{ color: '#FACC15', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {isAdmin ? 'ADMIN • ALL STAGES' : `MARSHAL • ${currentStage?.name?.toUpperCase() || ''}`}
+            <span className="queue-status-sub" style={{ color: 'rgba(255,255,255,0.55)', fontWeight: 400 }}> • {waitingQueue.length} waiting</span>
+          </div>
+        </div>
+        {/* Status badge */}
+        <span style={{ background: isMyStage ? '#22C55E' : '#F59E0B', color: isMyStage ? 'white' : '#0F172A', WebkitTextFillColor: isMyStage ? 'white' : '#0F172A', fontSize: 11, fontWeight: 900, padding: '6px 10px', borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0 }}>
+          {isMyStage ? '✏ CAN EDIT' : '👁 VIEW ONLY'}
+        </span>
       </div>
 
       <div style={{ background: '#FEF3C7', padding: '8px 10px', borderRadius: 8, marginBottom: 8, fontSize: 12, lineHeight: 1.4, width: '100%', boxSizing: 'border-box', color: '#0F172A' }}><b>SMS is AUTOMATIC - Marshal does nothing.</b> System sends SMS at #4, #3, #2, #1 by itself. - Jummotta SACCO</div>
