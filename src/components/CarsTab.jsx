@@ -3,7 +3,13 @@ import { supabase } from '../utils/supabaseClient'
 
 const INPUT_STYLE = { padding: 12, borderRadius: 10, border: '1px solid #E2E8F0', width: '100%', boxSizing: 'border-box', fontSize: 15, background: 'white', color: '#0F172A', WebkitTextFillColor: '#0F172A', WebkitAppearance: 'none', appearance: 'none', outline: 'none' }
 
-export default function CarsTab({ cars, drivers, user, stages = [], onReload }) {
+const STAGE_COLORS = [
+  { bg: '#FEF08A', text: '#713F12' },
+  { bg: '#BFDBFE', text: '#1E3A8A' },
+  { bg: '#E9D5FF', text: '#581C87' },
+]
+
+export default function CarsTab({ cars, drivers, user, stages = [], queue = [], onReload }) {
   const [showForm, setShowForm] = useState(false)
   const [editingCar, setEditingCar] = useState(null)
   const [filter, setFilter] = useState('all')
@@ -14,37 +20,56 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
   function startAdd() { setEditingCar(null); setForm({ plate_number: '', colour: 'White', assigned_driver_id: '', status: 'Active' }); setShowForm(true) }
   function startEdit(c) { setEditingCar(c); setForm({ plate_number: c.plate_number, colour: c.colour || 'White', assigned_driver_id: c.assigned_driver_id || '', status: c.status || 'Active' }); setShowForm(true) }
 
-  // ✅ Check if driver already has another car
+  function getStage(id) {
+    const idx = stages.findIndex(s => s.id === id)
+    if (idx >= 0) {
+      const c = STAGE_COLORS[idx % STAGE_COLORS.length]
+      return { label: stages[idx].name, bg: c.bg, text: c.text }
+    }
+    return { label: id || '—', bg: '#E0E7FF', text: '#1E3A8A' }
+  }
+
+  // ✅ CURRENT STAGE = Last place this car was scanned / queued
+  // Queue entry has: car_id + stage_id + created_at
+  // We take the NEWEST queue entry for this car
+  function getCurrentStage(car) {
+    if (!queue || queue.length === 0) return null
+    const entries = queue
+      .filter(q => q.car_id === car.id || q.car?.id === car.id || q.plate_number === car.plate_number)
+      .sort((a, b) => new Date(b.created_at || b.joined_at || 0) - new Date(a.created_at || a.joined_at || 0))
+    if (entries.length === 0) return null
+    const latest = entries[0]
+    // queue may store stage as stage_id / stage / stage_name
+    const stageId = latest.stage_id || latest.stage || latest.stage_name
+    if (!stageId) return null
+    // If stage is already a name (not id), use it directly
+    const fromDb = stages.find(s => s.id === stageId || s.name === stageId)
+    if (fromDb) return getStage(fromDb.id)
+    return { label: stageId, bg: '#E0E7FF', text: '#1E3A8A' }
+  }
+
   function findDriverOtherCar(driverId) {
     if (!driverId) return null
-    return cars.find(c =>
-      c.assigned_driver_id === driverId &&
-      c.id !== editingCar?.id // ignore the car we are editing now
-    ) || null
+    return cars.find(c => c.assigned_driver_id === driverId && c.id !== editingCar?.id) || null
   }
 
   async function handleSave(e) {
     e.preventDefault()
     let plate = form.plate_number.toUpperCase().replace(/\s/g, '')
     const driverName = drivers.find(d => d.id === form.assigned_driver_id)?.full_name || 'This driver'
-
-    // ✅ APPROPRIATE MESSAGE: Driver already has another car
     const otherCar = findDriverOtherCar(form.assigned_driver_id)
     if (otherCar) {
       const move = confirm(
-        `⚠️ ${driverName} already drives ${otherCar.plate_number}.\n\n` +
+        `⚠ ${driverName} already drives ${otherCar.plate_number}.\n\n` +
         `A driver can only drive ONE car at a time.\n\n` +
         `Do you want to MOVE ${driverName} from ${otherCar.plate_number} to ${plate}?\n\n` +
         `• OK = Move him ( ${otherCar.plate_number} will become No Driver )\n` +
         `• Cancel = Keep him on ${otherCar.plate_number}, pick another driver`
       )
-      if (!move) return // user cancelled — stay on form, pick another driver
-
-      // Move driver: free the old car first
+      if (!move) return
       const { error: freeErr } = await supabase.from('cars').update({ assigned_driver_id: null }).eq('id', otherCar.id)
       if (freeErr) return alert(freeErr.message)
     }
-
     if (editingCar) {
       const { error } = await supabase.from('cars').update({ plate_number: plate, colour: form.colour, assigned_driver_id: form.assigned_driver_id || null, status: form.status }).eq('id', editingCar.id)
       if (error) return alert(error.message)
@@ -68,7 +93,6 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
 
   const active = cars.filter(c => c.status === 'Active').length
   const noDriver = cars.filter(c => !c.drivers?.full_name).length
-  // ✅ Live warning while you are still in the form — before you press Save
   const liveConflict = findDriverOtherCar(form.assigned_driver_id)
 
   return (
@@ -127,22 +151,18 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
             <option value="">No Driver</option>
             {drivers.map(d => {
               const busyCar = cars.find(c => c.assigned_driver_id === d.id && c.id !== editingCar?.id)
-              return <option key={d.id} value={d.id}>{d.full_name}{busyCar ? ` — ⚠️ Already on ${busyCar.plate_number}` : ''}</option>
+              return <option key={d.id} value={d.id}>{d.full_name}{busyCar ? ` — ⚠ Already on ${busyCar.plate_number}` : ''}</option>
             })}
           </select>
-
-          {/* ✅ LIVE WARNING — shows immediately when you pick a busy driver */}
           {liveConflict && (
             <div style={{ background: '#FEE2E2', border: '1px solid #FECACA', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#7F1D1D', lineHeight: 1.5 }}>
-              ⚠️ <b>{drivers.find(d => d.id === form.assigned_driver_id)?.full_name} already drives {liveConflict.plate_number}.</b><br />
+              ⚠ <b>{drivers.find(d => d.id === form.assigned_driver_id)?.full_name} already drives {liveConflict.plate_number}.</b><br />
               If you Save, he will be MOVED to this car and {liveConflict.plate_number} will become No Driver.
             </div>
           )}
-
           <div style={{ background: '#DCFCE7', border: '1px solid #BBF7D0', borderRadius: 10, padding: '10px 12px', fontSize: 13, color: '#0F172A' }}>
             📍 <b>No fixed stage.</b> Car will queue at whichever stage marshal scans it today. No Edit needed when it moves stage.
           </div>
-
           <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })} style={INPUT_STYLE}><option>Active</option><option>Inactive</option></select>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="submit" style={{ flex: '1 1 140px', padding: 12, background: '#0F172A', color: 'white', WebkitTextFillColor: 'white', WebkitAppearance: 'none', appearance: 'none', border: 'none', borderRadius: 12, fontWeight: 800, cursor: 'pointer' }}>{editingCar ? 'Save Changes' : 'Save Car'}</button>
@@ -155,6 +175,7 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
         {filtered.length === 0 && <div style={{ background: 'white', borderRadius: 16, padding: 32, textAlign: 'center', color: '#64748B' }}>No cars found. Try another search.</div>}
         {filtered.map(c => {
           const isActive = c.status === 'Active'
+          const currentStage = getCurrentStage(c)
           return (
             <div key={c.id} style={{ background: 'white', borderRadius: 20, overflow: 'hidden', boxShadow: '0 4px 18px rgba(15,23,42,0.07)', border: '1px solid #F1F5F9', opacity: isActive ? 1 : 0.75 }}>
               <div style={{ height: 4, background: isActive ? 'linear-gradient(90deg, #FACC15, #22C55E)' : '#CBD5E1' }}></div>
@@ -166,7 +187,12 @@ export default function CarsTab({ cars, drivers, user, stages = [], onReload }) 
                     <span style={{ fontSize: 12, fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: isActive ? '#DCFCE7' : '#FEE2E2', color: isActive ? '#14532D' : '#7F1D1D' }}>{isActive ? '● ACTIVE' : '● INACTIVE'}</span>
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, background: '#E0E7FF', color: '#1E3A8A', padding: '5px 10px', borderRadius: 999 }}>● All Stages — Goes where scanned</span>
+                    {/* ✅ STAGE PART — auto-updates on scan */}
+                    {currentStage ? (
+                      <span style={{ fontSize: 12, fontWeight: 800, background: currentStage.bg, color: currentStage.text, padding: '5px 10px', borderRadius: 999 }}>📍 {currentStage.label} — Last scan</span>
+                    ) : (
+                      <span style={{ fontSize: 12, fontWeight: 700, background: '#F1F5F9', color: '#64748B', padding: '5px 10px', borderRadius: 999 }}>📍 Not queued yet — Goes where scanned</span>
+                    )}
                     <span style={{ fontSize: 12, fontWeight: 600, background: '#F8FAFC', border: '1px solid #E2E8F0', padding: '5px 10px', borderRadius: 999, color: '#0F172A' }}>🎨 {c.colour}</span>
                   </div>
                   <div style={{ marginTop: 10, fontSize: 13, color: '#64748B', wordBreak: 'break-all' }}>
